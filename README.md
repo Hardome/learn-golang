@@ -1,82 +1,235 @@
-# Изучаем Go
+# Множественная реализация интерфейсов
 
-Учебный репозиторий для изучения Go и повторения перед собеседованиями. У каждого урока своя тема, короткие
-примеры и пограничные случаи, которые помогают понять поведение кода.
+Один тип в Go может одновременно реализовать несколько интерфейсов. Для каждого интерфейса компилятор
+сравнивает его требования с **набором методов** типа. Тип реализует интерфейс, если в его наборе есть
+все требуемые методы с совпадающими именами и сигнатурами. Реализация определяется неявно, без объявления
+вроде `implements`. Дополнительные методы типа этому не мешают.
 
-Каждый урок хранится в отдельной ветке `lesson-NNN-topic`.
+Запускаемые примеры собраны в [hello.go](hello.go). Команда для запуска — `go run hello.go`.
 
-`README.md` объясняет тему целиком: вводит понятия, разбирает примеры и даёт ссылки на официальные источники.
+## Один тип для нескольких интерфейсов
 
-В `hello.go` собраны запускаемые примеры для практики. Ожидаемый вывод указан в комментариях.
+`Movable` требует метод `move()`, а `Drawable` — метод `draw()`. У `Rectangle` есть оба метода и метод `area()`
+для вычисления площади.
 
-## Оглавление
+```go
+type Movable interface {
+	move()
+}
 
-| № | Урок |
-| --- | --- |
-| 001 | [Hello, world!](https://github.com/Hardome/learn-golang/tree/lesson-001-hello-world) |
-| 002 | [Переменные](https://github.com/Hardome/learn-golang/tree/lesson-002-variables) |
-| 003 | [Типы](https://github.com/Hardome/learn-golang/tree/lesson-003-types) |
-| 004 | [Константы](https://github.com/Hardome/learn-golang/tree/lesson-004-const) |
-| 005 | [Арифметические операции](https://github.com/Hardome/learn-golang/tree/lesson-005-arithmetic-operations) |
-| 006 | [Условные выражения](https://github.com/Hardome/learn-golang/tree/lesson-006-conditional-expressions) |
-| 007 | [Поразрядные операции](https://github.com/Hardome/learn-golang/tree/lesson-007-bitwise-operations) |
-| 008 | [Операторы присваивания](https://github.com/Hardome/learn-golang/tree/lesson-008-assignment-operators) |
-| 009 | [Массивы](https://github.com/Hardome/learn-golang/tree/lesson-009-arrays) |
-| 010 | [Условные конструкции](https://github.com/Hardome/learn-golang/tree/lesson-010-conditional-statements) |
-| 011 | [Циклы](https://github.com/Hardome/learn-golang/tree/lesson-011-loops) |
-| 012 | [Функции и их параметры](https://github.com/Hardome/learn-golang/tree/lesson-012-functions-and-parameters) |
-| 013 | [Анонимные функции][lesson-013] |
-| 014 | [Замыкания][lesson-014] |
-| 015 | [Рекурсивные функции][lesson-015] |
-| 016 | [Указатели][lesson-016] |
-| 017 | [Псевдонимы и определения типов][lesson-017] |
-| 018 | [Структуры][lesson-018] |
-| 019 | [Методы][lesson-019] |
-| 020 | [Срезы][lesson-020] |
-| 021 | [Карты][lesson-021] |
-| 022 | [Пакеты и их импорт][lesson-022] |
-| 023 | [Модули][lesson-023] |
+type Drawable interface {
+	draw()
+}
 
-## Запуск урока
+type Rectangle struct {
+	width, height int
+}
 
-Установите Go 1.27.4 или новее, чтобы запустить все уроки. Версия указана в модуле урока 023.
-[Инструкция по установке Go](https://go.dev/doc/install)
+func (r Rectangle) move() {
+	fmt.Println("Перемещаем прямоугольник")
+}
 
-```sh
-git clone https://github.com/Hardome/learn-golang.git
-cd learn-golang
-git switch lesson-001-hello-world
-go run hello.go
-go vet hello.go
+func (r Rectangle) draw() {
+	fmt.Println("Рисуем прямоугольник")
+}
+
+func (r Rectangle) area() int {
+	return r.width * r.height
+}
 ```
 
-Для другого урока подставьте имя его ветки. Если в уроке несколько файлов, используйте команду из его README.
-Сверяйте результат с комментариями к примерам.
+По типу параметра видно, какой метод нужен функции. `moveObject` можно вызвать со значением любого типа,
+реализующего `Movable`. Умение рисовать для этой функции необязательно.
 
-## Как дополнить урок
+```go
+func moveObject(obj Movable) {
+	obj.move()
+}
 
-Откройте ветку по теме. Дайте объяснения и короткие примеры в `README.md`, чтобы урок можно было понять при чтении.
+func drawObject(obj Drawable) {
+	obj.draw()
+}
+```
 
-Запускаемые примеры храните в `hello.go`.
+Компилятор проверяет реализацию и при передаче аргумента, и при присваивании интерфейсной переменной.
+Один и тот же `rect` подходит для обоих интерфейсов.
 
-Добавьте ссылки на конкретные разделы официальной документации. Правила оформления, проверки и коммитов описаны
-в [AGENTS.md](AGENTS.md).
+```go
+rect := Rectangle{width: 3, height: 4}
+moveObject(rect)          // Перемещаем прямоугольник
+drawObject(rect)          // Рисуем прямоугольник
+fmt.Println(rect.area()) // 12
 
-## Документация Go
+var movable Movable = rect
+var drawable Drawable = rect
+movable.move()  // Перемещаем прямоугольник
+drawable.draw() // Рисуем прямоугольник
 
-- [Спецификация языка Go](https://go.dev/ref/spec)
-- [Effective Go](https://go.dev/doc/effective_go)
-- [Стандартная библиотека](https://pkg.go.dev/std)
-- [Примечания к выпускам](https://go.dev/doc/devel/release)
+// movable.draw()      // Ошибка компиляции: в Movable нет метода draw.
+// drawObject(movable) // Ошибка компиляции: Movable не реализует Drawable.
+```
 
-[lesson-013]: https://github.com/Hardome/learn-golang/tree/lesson-013-anonymous-functions
-[lesson-014]: https://github.com/Hardome/learn-golang/tree/lesson-014-closures
-[lesson-015]: https://github.com/Hardome/learn-golang/tree/lesson-015-recursive-functions
-[lesson-016]: https://github.com/Hardome/learn-golang/tree/lesson-016-pointers
-[lesson-017]: https://github.com/Hardome/learn-golang/tree/lesson-017-type-aliases
-[lesson-018]: https://github.com/Hardome/learn-golang/tree/lesson-018-structs
-[lesson-019]: https://github.com/Hardome/learn-golang/tree/lesson-019-methods
-[lesson-020]: https://github.com/Hardome/learn-golang/tree/lesson-020-slices
-[lesson-021]: https://github.com/Hardome/learn-golang/tree/lesson-021-maps
-[lesson-022]: https://github.com/Hardome/learn-golang/tree/lesson-022-packages-and-imports
-[lesson-023]: https://github.com/Hardome/learn-golang/tree/lesson-023-modules
+У переменной `movable` статический тип `Movable` и динамический тип `Rectangle`. **Какие методы можно вызвать,
+определяет статический тип интерфейса.** Компилятор знает, что через `movable` можно вызвать `move()`.
+При вызове выполнится реализация `Rectangle.move`. Наличие `draw()` у текущего динамического значения
+не делает `movable` пригодным для прямой передачи в `drawObject`.
+
+## Встраивание интерфейсов
+
+Если функции нужно и читать, и записывать данные через один аргумент, оба требования можно объединить.
+Имя интерфейса внутри объявления другого интерфейса **добавляет его методы в набор методов внешнего интерфейса**.
+Встраивание объединяет требования. Тела методов по-прежнему определяет конкретный тип.
+
+```go
+type Reader interface {
+	read() string
+}
+
+type Writer interface {
+	write(string)
+}
+
+type ReaderWriter interface {
+	Reader
+	Writer
+}
+```
+
+`ReaderWriter` требует одновременно `read() string` и `write(string)`. Множество подходящих конкретных
+типов — это **пересечение** множеств типов, реализующих `Reader` и `Writer`.
+
+### Реализация составного интерфейса
+
+`TextBuffer` хранит последнюю записанную строку в памяти. Методы объявлены с получателем `*TextBuffer`,
+поэтому нужный набор методов есть у `*TextBuffer`. Метод `write` использует указатель, чтобы обновить
+поле исходного буфера. Метод `read` использует такой же тип получателя для согласованности.
+
+```go
+type TextBuffer struct {
+	text string
+}
+
+func (b *TextBuffer) read() string {
+	return b.text
+}
+
+func (b *TextBuffer) write(text string) {
+	b.text = text
+}
+
+func writeAndRead(stream ReaderWriter, text string) string {
+	stream.write(text)
+	return stream.read()
+}
+```
+
+Вызов `buffer.write(...)` допустим для адресуемой переменной `buffer`. Go трактует его как
+`(&buffer).write(...)`. При передаче аргумента интерфейсного типа проверяется набор методов типа самого
+аргумента, поэтому адрес нужно передать явно. Подробнее об этом в [уроке об интерфейсах и указателях][lesson-031].
+
+```go
+var buffer TextBuffer
+buffer.write("Черновик")
+fmt.Println(buffer.read()) // Черновик
+
+fmt.Println(writeAndRead(&buffer, "Привет, Go!")) // Привет, Go!
+fmt.Println(buffer.read())                       // Привет, Go!
+
+// writeAndRead(buffer, "Привет, Go!") // Ошибка компиляции: методы имеют получатель *TextBuffer.
+```
+
+### Присваивание между интерфейсами
+
+`ReaderWriter` можно присвоить переменной типа `Reader` или `Writer`. Его статический тип уже гарантирует
+наличие методов каждого из этих интерфейсов. В примере оба интерфейсных значения содержат указатель на
+тот же буфер, поэтому чтение через `reader` видит запись через `writer`.
+
+```go
+var stream ReaderWriter = &buffer
+var reader Reader = stream
+var writer Writer = stream
+
+writer.write("Обновлено")
+fmt.Println(reader.read()) // Обновлено
+
+// stream = reader // Ошибка компиляции: Reader не гарантирует наличие write.
+```
+
+Функции, которая только записывает, достаточно `Writer`. Такой контракт позволяет передавать и реализации
+только с записью. В стандартной библиотеке `io.ReadWriter` таким же образом объединяет `io.Reader` и `io.Writer`.
+
+## Встроенный интерфейс и явно объявленный метод
+
+Интерфейс может одновременно встраивать другой интерфейс и объявлять собственные сигнатуры. У
+`ReaderWriterWithMethod` тот же набор методов, что и у `ReaderWriter`. Объявление `write(string)` добавляет
+требование к методу напрямую. Для соответствия `Writer` этого достаточно, потому что `Writer` требует
+только этот метод.
+
+```go
+type ReaderWriterWithMethod interface {
+	Reader
+	write(string)
+}
+
+func writeToStream(writer Writer, text string) {
+	writer.write(text)
+}
+```
+
+Присваивание допустимо в обе стороны. Оба интерфейса гарантируют одинаковые методы, хотя являются отдельно
+объявленными именованными типами. При передаче `mixed` в `writeToStream` компилятор проверяет наличие
+`write(string)` у его статического типа.
+
+```go
+var mixed ReaderWriterWithMethod = stream
+writeToStream(mixed, "Новая строка")
+stream = mixed
+fmt.Println(stream.read()) // Новая строка
+```
+
+Если в `Writer` добавится ещё один метод, `ReaderWriter` автоматически получит это требование через
+встраивание. `ReaderWriterWithMethod` сохранит прежний набор методов, поскольку в нём объявлен только
+`write(string)` и встроен `Reader`.
+
+### Совпадающие имена методов
+
+Если два встроенных интерфейса требуют метод с одним именем, **сигнатуры должны совпадать**. Одного метода
+`close() error` достаточно для обоих требований. Если один интерфейс требует `close() error`, а другой
+`close()`, объявление составного интерфейса вызовет ошибку компиляции. В одном наборе методов имя должно
+однозначно определять метод.
+
+```go
+type ReadCloser interface {
+	Reader
+	close() error
+}
+
+type WriteCloser interface {
+	Writer
+	close() error
+}
+
+type ReadWriteCloser interface {
+	ReadCloser
+	WriteCloser
+}
+
+// Ошибка компиляции: сигнатура close() конфликтует с close() error из ReadCloser.
+// type InvalidCloser interface {
+//     ReadCloser
+//     close()
+// }
+```
+
+## Источники
+
+- [Go Specification — Basic interfaces](https://go.dev/ref/spec#Basic_interfaces)
+- [Go Specification — Embedded interfaces](https://go.dev/ref/spec#Embedded_interfaces)
+- [Go Specification — Implementing an interface](https://go.dev/ref/spec#Implementing_an_interface)
+- [Go Specification — Method sets](https://go.dev/ref/spec#Method_sets)
+- [Go Specification — Selectors](https://go.dev/ref/spec#Selectors)
+- [Go Specification — Assignability](https://go.dev/ref/spec#Assignability)
+- [Go Specification — Calls](https://go.dev/ref/spec#Calls)
+- [Стандартная библиотека — io.ReadWriter](https://pkg.go.dev/io#ReadWriter)
+
+[lesson-031]: https://github.com/Hardome/learn-golang/tree/lesson-031-interfaces-and-struct-pointers
