@@ -1,126 +1,153 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
-	"strings"
+	"io"
 )
 
+type Vehicle interface {
+	Move()
+}
+
+type Car struct{ Model string }
+type Aircraft struct{ Model string }
+
+func (c Car) Move()      { fmt.Println(c.Model, "едет") }
+func (a Aircraft) Move() { fmt.Println(a.Model, "летит") }
+
+func drive(vehicle Vehicle) {
+	vehicle.Move()
+}
+
+type Movable interface {
+	MoveX(distance int)
+	MoveY(distance int)
+}
+
+type Rectangle struct{ X, Y int }
+
+func (r *Rectangle) MoveX(delta int) { r.X += delta }
+func (r *Rectangle) MoveY(delta int) { r.Y += delta }
+
+var _ Movable = (*Rectangle)(nil)
+
+type RouteError struct{}
+
+func (*RouteError) Error() string { return "маршрут недоступен" }
+
+func checkRoute(available bool) error {
+	if available {
+		return nil
+	}
+	return &RouteError{}
+}
+
 func main() {
-	showCaseConversion()
-	showPrefixAndSuffix()
-	showTextSearch()
-	showOccurrenceCount()
-	showJoining()
-	showReplacement()
-	showSplitting()
-	showTrimming()
-	showSubstringPositions()
-	showRunePositions()
+	vehicleValues()
+	methodSets()
+	interfaceComposition()
+	dynamicTypes()
+	vehicleCollection()
+	interfaceNil()
+	interfaceEquality()
 }
 
-func showCaseConversion() {
-	fmt.Println(strings.ToUpper("Привет, Go! 42")) // ПРИВЕТ, GO! 42
+func vehicleValues() {
+	var vehicle Vehicle
+	fmt.Println(vehicle, vehicle == nil) // <nil> true
 
-	fmt.Println(strings.ToLower("Привет, Go! 42")) // привет, go! 42
-	fmt.Println(strings.ToUpper("straße"))         // STRAßE — простое преобразование регистра сохраняет ß.
+	car := Car{Model: "Tesla"}
+	vehicle = car
+	car.Model = "Volvo"
+
+	vehicle.Move()              // Tesla едет
+	fmt.Printf("%T\n", vehicle) // main.Car
+	vehicle = Aircraft{Model: "Boeing"}
+	vehicle.Move() // Boeing летит
+
+	drive(Car{Model: "Tesla"})       // Tesla едет
+	drive(Aircraft{Model: "Boeing"}) // Boeing летит
 }
 
-func showPrefixAndSuffix() {
-	filename := "report-2026.csv"
-	fmt.Println(strings.HasPrefix(filename, "report-")) // true — имя начинается с report-.
+func methodSets() {
+	rect := Rectangle{}
+	rect.MoveX(2) // Go трактует вызов как (&rect).MoveX(2).
 
-	fmt.Println(strings.HasSuffix(filename, ".csv")) // true
-	fmt.Println(strings.HasSuffix(filename, ".CSV")) // false
+	// var movable Movable = rect // Ошибка компиляции: методы объявлены на *Rectangle.
+	var movable Movable = &rect
+	movable.MoveY(3)
+	fmt.Println(rect.X, rect.Y) // 2 3
 }
 
-func showTextSearch() {
-	text := "Hello World"
-	fmt.Println(strings.Contains(text, "World")) // true — подстрока есть целиком.
-	fmt.Println(strings.Contains(text, "Work"))  // false — такого фрагмента нет.
-
-	fmt.Println(strings.ContainsAny(text, "Work")) // true — в World есть W.
-	fmt.Println(strings.ContainsAny(text, "xyz"))  // false — ни одной из этих букв нет.
+func interfaceComposition() {
+	var stream io.ReadWriter = bytes.NewBufferString("Go")
+	var reader io.Reader = stream
+	fmt.Printf("%T\n", reader) // *bytes.Buffer
 }
 
-func showOccurrenceCount() {
-	message := "Hello World. Good bye World"
-	fmt.Println(strings.Count(message, "World")) // 2
-	fmt.Println(strings.Count(message, "world")) // 0 — нижний регистр в запросе.
+func dynamicTypes() {
+	var value any = 125
+	fmt.Printf("%T %v\n", value, value) // int 125
 
-	fmt.Println(strings.Count("aaa", "aa")) // 1
+	value = "Tom"
+	fmt.Printf("%T %v\n", value, value) // string Tom
 
-	fmt.Println(strings.Count("Пр", "")) // 3 — начало, место между буквами и конец.
-}
+	name, ok := value.(string)
+	fmt.Println(name, ok) // Tom true
 
-func showJoining() {
-	words := []string{"Привет", "прекрасный", "мир"}
-	fmt.Println(strings.Join(words, " ")) // Привет прекрасный мир
-}
+	id, ok := value.(int)
+	fmt.Println(id, ok) // 0 false
 
-func showReplacement() {
-	original := "Hello World. Good bye World"
-	message := strings.Replace(original, "World", "Go", 1)
-	fmt.Println(message) // Hello Go. Good bye World
-
-	fmt.Println(strings.ReplaceAll(original, "World", "Go")) // Hello Go. Good bye Go
-
-	fmt.Println(strings.ReplaceAll("Пр", "", "-")) // -П-р- — вставка в начале и после каждой руны.
-}
-
-func showSplitting() {
-	phone := "+7-987-654-32-10"
-	fmt.Printf("%q\n", strings.Split(phone, "-")) // ["+7" "987" "654" "32" "10"]
-
-	fmt.Printf("%q\n", strings.Split("7999", "-"))  // ["7999"]
-	fmt.Printf("%q\n", strings.Split("a,,b,", ",")) // ["a" "" "b" ""]
-
-	fmt.Printf("%q\n", strings.Split("П!", "")) // ["П" "!"]
-
-	text := " \tHello  World\nGood bye World "
-	fmt.Printf("%q\n", strings.Fields(text)) // ["Hello" "World" "Good" "bye" "World"]
-}
-
-func showTrimming() {
-	text := "01.2300"
-	fmt.Println(strings.Trim(text, "0"))      // 1.23 — удалили нули с обоих краёв.
-	fmt.Println(strings.TrimLeft(text, "0"))  // 1.2300 — удалили ноль с начала.
-	fmt.Println(strings.TrimRight(text, "0")) // 01.23 — удалили нули с конца.
-	fmt.Println(strings.Trim("?!Go!?", "!?")) // Go — порядок рун в наборе произвольный.
-
-	phone := "+7-987-654-32-10!"
-	outsideDigit := func(symbol rune) bool {
-		return symbol < '0' || symbol > '9'
+	switch current := value.(type) {
+	case string:
+		fmt.Println(len(current)) // 3
+	case int:
+		fmt.Println(current + 1)
+	case nil:
+		fmt.Println("нет значения")
+	default:
+		fmt.Printf("неизвестный тип %T\n", current)
 	}
-	fmt.Println(strings.TrimFunc(phone, outsideDigit))      // 7-987-654-32-10
-	fmt.Println(strings.TrimLeftFunc(phone, outsideDigit))  // 7-987-654-32-10!
-	fmt.Println(strings.TrimRightFunc(phone, outsideDigit)) // +7-987-654-32-10
-
-	fmt.Printf("%q\n", strings.TrimSpace(" \t7 987 654 32 10\n")) // "7 987 654 32 10"
-
-	numberLine := "+7 987 654 32 10;"
-	fmt.Printf("%q\n", strings.TrimPrefix(numberLine, "+7")) // " 987 654 32 10;" — пробел сохранился.
-	fmt.Printf("%q\n", strings.TrimSuffix(numberLine, ";"))  // "+7 987 654 32 10"
-
-	fmt.Println(strings.TrimPrefix("--Go", "-")) // -Go — снят один префикс.
-	fmt.Println(strings.TrimLeft("--Go", "-"))   // Go — сняты все дефисы с начала.
 }
 
-func showSubstringPositions() {
-	text := "П: Go, Go!"
-	offset := strings.Index(text, "Go")
-	fmt.Println(offset) // 4
-	if offset >= 0 {
-		fmt.Println(text[offset:]) // Go, Go!
+func vehicleCollection() {
+	vehicles := []Vehicle{
+		Car{Model: "Tesla"},
+		Car{Model: "Volvo"},
+		Aircraft{Model: "Boeing"},
 	}
-	fmt.Println(strings.Index(text, "go")) // -1 — такого сочетания с малой g нет.
-
-	fmt.Println(strings.LastIndex(text, "Go")) // 8 — начало второго Go.
+	for _, vehicle := range vehicles {
+		drive(vehicle)
+	}
+	// Tesla едет
+	// Volvo едет
+	// Boeing летит
 }
 
-func showRunePositions() {
-	text := "П: Go, Go!"
-	fmt.Println(strings.IndexAny(text, "!o")) // 5 — байтовое смещение первой o.
-	fmt.Println(strings.IndexAny(text, "xy")) // -1 — ни одной из этих рун нет.
+func interfaceNil() {
+	var car *Car
+	var vehicle Vehicle = car
 
-	fmt.Println(strings.LastIndexAny(text, "!o")) // 10 — байтовое смещение !.
+	fmt.Println(car == nil, vehicle == nil) // true false
+	fmt.Printf("%T\n", vehicle)             // *main.Car
+
+	pointer, ok := vehicle.(*Car)
+	fmt.Println(pointer == nil, ok) // true true
+
+	var routeErr *RouteError
+	var err error = routeErr
+	fmt.Println(err == nil)              // false
+	fmt.Println(checkRoute(true) == nil) // true
+	fmt.Println(checkRoute(false))       // маршрут недоступен
+}
+
+func interfaceEquality() {
+	var number any = 7
+	fmt.Println(number == any(7), number == any(int64(7))) // true false
+
+	var list any = []int{7}
+	fmt.Println(list == nil, list == number) // false false
+
+	// _ = list == any([]int{7}) // Паника: общий динамический тип []int несравним.
 }

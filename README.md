@@ -1,356 +1,329 @@
-# Урок 029. Пакет strings. Операции со строками
+# Урок 030. Интерфейсы
 
-`strings` — пакет стандартной библиотеки Go для поиска, разбиения, объединения и преобразования строк.
-Go хранит строку как последовательность байтов. **Поиск подстроки сравнивает байты**, а операции вроде
-`ContainsAny` читают текст как последовательность рун Unicode.
+Интерфейс описывает поведение, которое требуется от значения. Например, функция может принимать любое
+транспортное средство с методом `Move()` и поручать ему движение. Способ движения определяет конкретный тип.
+**Тип реализует интерфейс неявно**, если у него есть все методы, которые требует интерфейс.
 
-Строковые значения неизменяемы. Чтобы сохранить результат преобразования, присвойте его переменной.
-Фрагменты используют импорты `"fmt"` и `"strings"`. Команда `go run hello.go` запускает рабочие примеры.
-[Код примеров в hello.go](hello.go)
+У интерфейсной переменной есть **статический тип**, который определяет доступные операции. После присваивания
+конкретного значения у неё также появляются **динамический тип** и **динамическое значение**. Так одна переменная
+может сначала хранить автомобиль, затем самолёт, а вызов `Move()` выполнит метод того типа, который хранится сейчас.
 
-## Верхний и нижний регистр
+Запускаемые примеры находятся в [hello.go](hello.go). Команда для запуска — `go run hello.go`.
 
-### Верхний регистр
+## Объявление интерфейса и нулевое значение
 
-`strings.ToUpper` переводит буквы Unicode в верхний регистр. Так можно вывести заголовок прописными буквами.
-Цифры и знаки препинания без регистрового варианта сохраняются.
-
-```go
-fmt.Println(strings.ToUpper("Привет, Go! 42")) // ПРИВЕТ, GO! 42
-```
-
-### Нижний регистр
-
-`strings.ToLower` переводит буквы в нижний регистр. Аргумент и результат имеют тип `string`.
+Ключевое слово `interface` объявляет интерфейсный тип. В базовом интерфейсе перечисляют имена и сигнатуры
+обязательных методов. Запись `Move()` требует метод без параметров и результатов.
 
 ```go
-fmt.Println(strings.ToLower("Привет, Go! 42")) // привет, go! 42
-```
-
-### Отличие от JavaScript при смене регистра
-
-`strings.ToUpper` использует простое преобразование регистра Unicode, где результат для каждой руны —
-одна кодовая точка. В этой таблице для `ß` нет прописного соответствия, поэтому она сохраняется.
-В JavaScript `"straße".toUpperCase()` возвращает `"STRASSE"`, поскольку там допустима замена одной
-кодовой точки несколькими.
-
-```go
-fmt.Println(strings.ToUpper("straße")) // STRAßE
-```
-
-## Проверка префикса и суффикса
-
-### Префикс
-
-`strings.HasPrefix(s, prefix)` сравнивает префикс с началом `s`. Например, по `"report-"` можно отобрать
-имена файлов с отчётами.
-
-```go
-filename := "report-2026.csv"
-fmt.Println(strings.HasPrefix(filename, "report-")) // true
-```
-
-### Суффикс
-
-`strings.HasSuffix(s, suffix)` сравнивает суффикс с концом `s`. Обе проверки требуют точного совпадения
-байтов на нужном краю. Поэтому у файла с расширением `.csv` проверка `.CSV` возвращает `false`.
-
-```go
-filename := "report-2026.csv"
-fmt.Println(strings.HasSuffix(filename, ".csv")) // true
-fmt.Println(strings.HasSuffix(filename, ".CSV")) // false
-```
-
-## Поиск текста
-
-### Поиск целой подстроки
-
-`strings.Contains(s, substr)` ищет байты подстроки подряд в заданном порядке. Функция подходит для проверки
-фрагмента текста. Поиск отдельного слова потребовал бы ещё проверить его границы.
-
-```go
-text := "Hello World"
-fmt.Println(strings.Contains(text, "World")) // true
-fmt.Println(strings.Contains(text, "Work"))  // false
-```
-
-### Поиск любой руны из набора
-
-`strings.ContainsAny(s, chars)` рассматривает `chars` как набор рун. Достаточно **любой одной руны** из набора.
-Так можно проверить наличие запрещённых знаков. Для `"Work"` в примере достаточно совпадения по букве `W`.
-
-```go
-text := "Hello World"
-fmt.Println(strings.ContainsAny(text, "Work")) // true — в World есть W.
-fmt.Println(strings.ContainsAny(text, "xyz"))  // false
-```
-
-## Количество вхождений в строку
-
-`strings.Count(s, substr)` считает вхождения точной подстроки. Регистр имеет значение, поэтому `World`
-и `world` считаются отдельно. При отсутствии совпадений функция возвращает `0`.
-
-```go
-message := "Hello World. Good bye World"
-fmt.Println(strings.Count(message, "World")) // 2
-fmt.Println(strings.Count(message, "world")) // 0
-```
-
-### Перекрывающиеся вхождения
-
-`Count` считает **неперекрывающиеся вхождения**. В `"aaa"` первое совпадение с `"aa"` занимает байты `0` и `1`.
-Следующий поиск начинается после него. Одного оставшегося байта для второго `"aa"` мало.
-
-```go
-fmt.Println(strings.Count("aaa", "aa")) // 1
-```
-
-### Пустая подстрока
-
-Пустая подстрока совпадает в начале строки и после каждой руны. В `"Пр"` две руны, поэтому `Count` находит
-три позиции, хотя байтов четыре.
-
-```go
-fmt.Println(strings.Count("Пр", "")) // 3 — начало, место между буквами и конец.
-```
-
-## Объединение среза строк
-
-`strings.Join(elems, sep)` собирает `[]string` в одну строку. Разделитель вставляется только **между**
-соседними элементами. Для предложения подойдёт пробел, для объединения без разделителей — `""`.
-
-```go
-words := []string{"Привет", "прекрасный", "мир"}
-fmt.Println(strings.Join(words, " ")) // Привет прекрасный мир
-```
-
-Когда все части уже лежат в срезе, `Join` удобен и для больших наборов. Текущая реализация при двух и более
-элементах сначала вычисляет длину результата и резервирует буфер, затем записывает в него части и разделители.
-Так она обходится без конкатенации растущей строки на каждом шаге. Число выделений памяти зависит от реализации.
-
-## Замена подстроки
-
-### Замена заданного числа вхождений
-
-`strings.Replace(s, old, new, n)` заменяет первые `n` неперекрывающихся вхождений. Чтобы поменять первое
-`World`, передадим `1` и сохраним результат в `message`.
-
-```go
-message := "Hello World. Good bye World"
-message = strings.Replace(message, "World", "Go", 1)
-fmt.Println(message) // Hello Go. Good bye World
-```
-
-- `n > 0` — заменить до `n` совпадений. Если их меньше, заменяются все найденные.
-- `n == 0` — вернуть исходную строку.
-- `n < 0` — снять ограничение по количеству замен.
-
-Если `old` отсутствует, результат совпадает с исходной строкой.
-
-### Замена всех вхождений
-
-Для замены всех вхождений используйте `strings.ReplaceAll(s, old, new)`. Это то же поведение, что у `Replace`
-с `n = -1`, без отдельного аргумента для лимита.
-
-```go
-message := "Hello World. Good bye World"
-fmt.Println(strings.ReplaceAll(message, "World", "Go")) // Hello Go. Good bye Go
-```
-
-### Замена пустой подстроки
-
-Пустой `old` совпадает в тех же позициях, которые считает `Count(s, "")`. У `"Пр"` их три. Поэтому `ReplaceAll`
-вставит дефис перед `П`, между `П` и `р` и после `р`.
-
-```go
-fmt.Println(strings.ReplaceAll("Пр", "", "-")) // -П-р-
-```
-
-## Разбиение строки на части
-
-### Разбиение по разделителю
-
-`strings.Split(s, sep)` возвращает `[]string` из частей между совпадениями с разделителем `sep`.
-Например, номер можно разделить по дефисам. Формат `%q` показывает границы отдельных элементов.
-
-```go
-phone := "+7-987-654-32-10"
-fmt.Printf("%q\n", strings.Split(phone, "-")) // ["+7" "987" "654" "32" "10"]
-```
-
-Если непустого разделителя в строке нет, вся строка становится одним элементом. Между двумя соседними
-запятыми и после последней запятой текст пустой, поэтому **`Split` сохраняет пустые поля**.
-
-```go
-fmt.Printf("%q\n", strings.Split("7999", "-"))  // ["7999"]
-fmt.Printf("%q\n", strings.Split("a,,b,", ",")) // ["a" "" "b" ""]
-```
-
-### Пустой разделитель
-
-При `sep == ""` функция выделяет по одному элементу на последовательность UTF-8. В корректном UTF-8
-это одна руна на элемент. Если оба аргумента пусты, результат — пустой срез.
-
-```go
-fmt.Printf("%q\n", strings.Split("П!", "")) // ["П" "!"]
-```
-
-### Разбиение по пробельным символам
-
-`strings.Fields(s)` выделяет непустые части, разделённые пробельными символами Unicode. Подряд идущие пробелы,
-табуляции и переводы строк служат общей границей. Пробелы по краям строки пропускаются.
-
-```go
-text := " \tHello  World\nGood bye World "
-fmt.Printf("%q\n", strings.Fields(text)) // ["Hello" "World" "Good" "bye" "World"]
-```
-
-## Удаление с краёв строки
-
-### По набору рун
-
-`Trim` удаляет с обоих краёв руны, перечисленные во втором аргументе. `TrimLeft` работает с начала,
-`TrimRight` — с конца. На каждом краю обработка останавливается на первой руне вне набора.
-
-```go
-text := "01.2300"
-fmt.Println(strings.Trim(text, "0"))      // 1.23
-fmt.Println(strings.TrimLeft(text, "0"))  // 1.2300
-fmt.Println(strings.TrimRight(text, "0")) // 01.23
-fmt.Println(strings.Trim("?!Go!?", "!?")) // Go — порядок рун в наборе произвольный.
-```
-
-### По условию
-
-`TrimFunc`, `TrimLeftFunc` и `TrimRightFunc` работают с обоими краями, началом и концом соответственно.
-Вместо набора рун они принимают `func(rune) bool`. Значение `true` говорит, что руну с текущего края нужно убрать.
-В примере отсечение с каждого края заканчивается на первой цифре ASCII, поэтому внутренние дефисы остаются.
-
-```go
-phone := "+7-987-654-32-10!"
-outsideDigit := func(symbol rune) bool {
-	return symbol < '0' || symbol > '9'
+type Vehicle interface {
+	Move()
 }
-fmt.Println(strings.TrimFunc(phone, outsideDigit))      // 7-987-654-32-10
-fmt.Println(strings.TrimLeftFunc(phone, outsideDigit))  // 7-987-654-32-10!
-fmt.Println(strings.TrimRightFunc(phone, outsideDigit)) // +7-987-654-32-10
 ```
 
-### Пробельные символы
-
-`TrimSpace` убирает пробельные символы Unicode с обоих краёв. Это удобно для очистки пользовательского
-ввода с табуляцией или переводом строки в конце. Пробелы внутри значения сохраняются.
+**Нулевое значение интерфейса — `nil`**. В этот момент у переменной есть статический тип, но нет динамического
+типа и значения. Вызов `vehicle.Move()` вызовет панику, поскольку выбирать реализацию метода не из чего.
 
 ```go
-fmt.Printf("%q\n", strings.TrimSpace(" \t7 987 654 32 10\n")) // "7 987 654 32 10"
+var vehicle Vehicle
+fmt.Println(vehicle, vehicle == nil) // <nil> true
+
+// vehicle = Vehicle{} // Ошибка компиляции: интерфейс не поддерживает составной литерал.
 ```
 
-### Точный префикс и суффикс
+Чтобы получить ненулевое значение `Vehicle`, присвойте значение подходящего конкретного типа.
 
-`TrimPrefix` удаляет указанную последовательность байтов с начала, `TrimSuffix` — с конца. Каждая функция
-удаляет совпадение **один раз**. Если на нужном краю совпадения нет, возвращается исходное значение.
+## Неявная реализация и присваивание
+
+У `Car` и `Aircraft` есть метод `Move()`. Go проверяет соответствие интерфейсу при присваивании или передаче
+аргумента. В объявлениях этих типов достаточно определить сами методы.
 
 ```go
-numberLine := "+7 987 654 32 10;"
-fmt.Printf("%q\n", strings.TrimPrefix(numberLine, "+7")) // " 987 654 32 10;" — пробел остаётся.
-fmt.Printf("%q\n", strings.TrimSuffix(numberLine, ";"))  // "+7 987 654 32 10"
+type Car struct{ Model string }
+type Aircraft struct{ Model string }
+
+func (c Car) Move()      { fmt.Println(c.Model, "едет") }
+func (a Aircraft) Move() { fmt.Println(a.Model, "летит") }
 ```
 
-На строке `"--Go"` разница видна по количеству удалённых дефисов.
+При присваивании `Car` переменной типа `Vehicle` значение структуры копируется. Изменение исходной структуры
+после присваивания не затрагивает эту копию. Если присвоить указатель, копируется указатель и обе копии
+указывают на одну переменную.
 
 ```go
-fmt.Println(strings.TrimPrefix("--Go", "-")) // -Go — снят один префикс.
-fmt.Println(strings.TrimLeft("--Go", "-"))   // Go — сняты все дефисы с начала.
+car := Car{Model: "Tesla"}
+var vehicle Vehicle = car
+car.Model = "Volvo"
+
+vehicle.Move()              // Tesla едет
+fmt.Printf("%T\n", vehicle) // main.Car
+vehicle = Aircraft{Model: "Boeing"}
+vehicle.Move() // Boeing летит
 ```
 
-## Индекс подстроки
+Статический тип `vehicle` остаётся `Vehicle`. Поэтому компилятор разрешает `vehicle.Move()`, но отклонит
+`vehicle.Model`: поле принадлежит конкретному типу, а операции над `vehicle` определяет интерфейс.
 
-`Index`, `LastIndex` и варианты с `Any` возвращают **байтовое смещение**. В строке `"П: Go, Go!"`
-буква `П` занимает два байта, поэтому первое `Go` начинается с байта `4`.
+### Интерфейс в параметре функции
 
-```text
-Байт    0  1 | 2 | 3 | 4  5 | 6 | 7 | 8  9 | 10
-Текст      П | : | ␠ | G  o | , | ␠ | G  o |  !
-```
-
-Знаком `␠` обозначен пробел.
-
-### Первое вхождение
-
-`strings.Index(s, substr)` находит начало первого вхождения. `-1` означает отсутствие совпадения.
-**Перед взятием подстроки проверьте индекс.** Ноль означает совпадение в начале, а отрицательный индекс
-при вычислении границы вызовет панику.
+Если функции нужно только запустить движение, параметра `Vehicle` достаточно. При передаче аргумента компилятор
+проверяет, можно ли присвоить его параметру. При вызове метода Go использует реализацию динамического типа.
 
 ```go
-text := "П: Go, Go!"
-offset := strings.Index(text, "Go")
-fmt.Println(offset) // 4
-if offset >= 0 {
-	fmt.Println(text[offset:]) // Go, Go!
+func drive(vehicle Vehicle) {
+	vehicle.Move()
 }
-fmt.Println(strings.Index(text, "go")) // -1
 ```
-
-### Последнее вхождение
-
-`strings.LastIndex(s, substr)` находит начало последнего вхождения. При отсутствии подстроки ответ тоже `-1`.
 
 ```go
-text := "П: Go, Go!"
-fmt.Println(strings.LastIndex(text, "Go")) // 8 — начало второго Go.
+drive(Car{Model: "Tesla"})       // Tesla едет
+drive(Aircraft{Model: "Boeing"}) // Boeing летит
 ```
 
-## Индекс любой руны из набора
+## Соответствие интерфейсу и набор методов
 
-### Первое совпадение
-
-`strings.IndexAny(s, chars)` находит первую по ходу строки руну из `chars`. В `"П: Go, Go!"` руна `o`
-встречается раньше `!`, хотя в наборе `"!o"` она записана второй.
+Компилятор проверяет весь контракт. Если `Movable` требует `MoveX(int)` и `MoveY(int)`, одного `MoveX`
+недостаточно, даже когда функция вызывает только его. Для каждого метода должны совпасть имя и сигнатура
+метода. Имена параметров и результатов могут различаться. Например, `MoveY(delta int32)` не подходит
+из-за `int32`, а `MoveY(delta int)` подходит.
 
 ```go
-text := "П: Go, Go!"
-fmt.Println(strings.IndexAny(text, "!o")) // 5 — байтовое смещение первой o.
-fmt.Println(strings.IndexAny(text, "xy")) // -1
+type Movable interface {
+	MoveX(distance int)
+	MoveY(distance int)
+}
+
+type Rectangle struct{ X, Y int }
+
+func (r *Rectangle) MoveX(delta int) { r.X += delta }
+
+// var _ Movable = (*Rectangle)(nil) // Ошибка компиляции, пока отсутствует MoveY.
 ```
 
-### Последнее совпадение
-
-`strings.LastIndexAny(s, chars)` возвращает байтовое смещение последней подходящей руны или `-1`.
+Добавим `MoveY` и проверим соответствие при компиляции. Присваивание к `_` отбрасывает значение, но проверка
+типа всё равно выполняется.
 
 ```go
-text := "П: Go, Go!"
-fmt.Println(strings.LastIndexAny(text, "!o")) // 10 — байтовое смещение !.
+func (r *Rectangle) MoveY(delta int) { r.Y += delta }
+
+var _ Movable = (*Rectangle)(nil)
 ```
 
-## Какую функцию выбрать
+### Получатель `T` и получатель `*T`
 
-| Нужно | Функция |
-| --- | --- |
-| Проверить точную подстроку или любую руну из набора | `Contains` или `ContainsAny` |
-| Ограничить число замен или заменить все вхождения | `Replace` или `ReplaceAll` |
-| Сохранить пустые поля или выделить непустые части среди пробелов | `Split` или `Fields` |
-| Снять набор рун с краёв или один точный фрагмент | `Trim` или `TrimPrefix`/`TrimSuffix` |
-| Найти позицию подстроки или позицию любой подходящей руны | `Index` или `IndexAny` |
+**Набор методов (method set)** — это методы, принадлежащие типу по правилам языка. Для обычной структуры без
+встроенных полей правила такие.
+
+| Получатель при объявлении метода | В наборе методов `T` | В наборе методов `*T` |
+| --- | --- | --- |
+| `T` | Да | Да |
+| `*T` | Нет | Да |
+
+`MoveX` и `MoveY` меняют координаты исходного прямоугольника, поэтому у обоих методов получатель
+`*Rectangle`. Только `*Rectangle` реализует `Movable`.
+
+```go
+rect := Rectangle{}
+rect.MoveX(2) // Go трактует вызов как (&rect).MoveX(2).
+
+// var movable Movable = rect // Ошибка компиляции: методы объявлены на *Rectangle.
+var movable Movable = &rect
+movable.MoveY(3)
+fmt.Println(rect.X, rect.Y) // 2 3
+```
+
+Go может автоматически взять адрес **при вызове метода** на адресуемой переменной. При присваивании
+интерфейсу компилятор проверяет набор методов типа выражения, поэтому здесь нужен явный `&rect`.
+Подробнее о получателях — в [уроке 019](https://github.com/Hardome/learn-golang/tree/lesson-019-methods).
+
+### Композиция интерфейсов
+
+Интерфейс может включать другие интерфейсы. В этом случае тип должен удовлетворять всем включённым
+интерфейсам. Например, в стандартной библиотеке `io.ReadWriter` объединяет `io.Reader` и `io.Writer`.
+
+```go
+type ReadWriter interface {
+	Reader
+	Writer
+}
+```
+
+Этот фрагмент показывает объявление из пакета `io`. Для реализации `io.ReadWriter` нужны и `Read`, и `Write`.
+Значение со статическим типом `io.ReadWriter` можно присвоить переменной типа `io.Reader`: его контракт уже
+гарантирует `Read`. При таком присваивании динамические тип и значение сохраняются.
+
+```go
+var stream io.ReadWriter = bytes.NewBufferString("Go")
+var reader io.Reader = stream
+fmt.Printf("%T\n", reader) // *bytes.Buffer
+```
+
+Для примера нужны пакеты `bytes`, `fmt` и `io`. В этом фрагменте `reader` даёт доступ к `Read`, а к `Write`
+можно обратиться через `stream`.
+
+Функции полезно принимать интерфейс с теми методами, которые она действительно вызывает. Если функция только
+читает данные, параметр `io.Reader` позволяет передать в неё и источник без `Write`. Когда интерфейс нужен
+одному потребителю, его обычно объявляют в пакете этого потребителя.
+
+## Пустой интерфейс и `any`
+
+Пустой интерфейс `interface{}` не требует методов. Поэтому ему можно присвоить значение любого конкретного типа.
+`any` — встроенный псевдоним для `interface{}`. Например, `fmt.Println` принимает `...any`, поэтому ему можно
+передать аргументы разных типов в одном вызове.
+
+```go
+var value any = 125
+fmt.Printf("%T %v\n", value, value) // int 125
+
+value = "Tom"
+fmt.Printf("%T %v\n", value, value) // string Tom
+```
+
+Компилятор знает только, что статический тип `value` — `any`. Например, он не разрешит `len(value)`, хотя
+сейчас там строка. Если тип известен заранее и нужен для работы функции, объявите его в сигнатуре. `any`
+подходит, когда функция действительно принимает разнородные значения, как при форматировании.
+
+### Проверка динамического типа
+
+Утверждение типа **(type assertion)** `value.(T)` даёт значение со статическим типом `T`. Если `T`
+конкретный, динамический тип должен совпасть с ним точно. Если `T` — интерфейс, динамический тип должен
+реализовывать этот интерфейс. Утверждение типа проверяет хранимое значение и не преобразует его.
+
+```go
+var value any = "Tom"
+
+name, ok := value.(string)
+fmt.Println(name, ok) // Tom true
+
+id, ok := value.(int)
+fmt.Println(id, ok) // 0 false
+
+// _ = value.(int) // Паника: динамический тип string, а запрошен int.
+```
+
+Форма `v, ok := value.(T)` при несовпадении возвращает нулевое значение `T` и `false`. Нулевой интерфейс
+также возвращает `false`, поскольку у него нет динамического типа.
+
+Если нужно разобрать несколько типов, используйте **type switch**. В ветке с одним типом переменная
+`current` получает статический тип этой ветки.
+
+```go
+switch current := value.(type) {
+case string:
+	fmt.Println(len(current)) // 3
+case int:
+	fmt.Println(current + 1)
+case nil:
+	fmt.Println("нет значения")
+default:
+	fmt.Printf("неизвестный тип %T\n", current)
+}
+```
+
+## Полиморфизм в коллекции
+
+Срез `[]Vehicle` хранит интерфейсные значения. У каждого элемента свой динамический тип и значение, хотя
+статический тип у всех один. Поэтому один и тот же вызов в цикле запускает реализацию `Car.Move` или
+`Aircraft.Move` в зависимости от текущего элемента. Это пример полиморфизма через интерфейс.
+
+```go
+vehicles := []Vehicle{
+	Car{Model: "Tesla"},
+	Car{Model: "Volvo"},
+	Aircraft{Model: "Boeing"},
+}
+for _, vehicle := range vehicles {
+	drive(vehicle)
+}
+// Tesla едет
+// Volvo едет
+// Boeing летит
+```
+
+Срез `[]Car` нельзя присвоить `[]Vehicle`: у этих срезов разные типы элементов. Присваивание одного
+среза не преобразует его элементы. Если требуется `[]Vehicle`, создайте такой срез и присвойте
+в него автомобили по одному.
+
+## Типизированный `nil`
+
+**Интерфейс равен `nil`, только если у него нет динамического типа и значения.** Типизированный nil-указатель
+при присваивании передаёт интерфейсу свой тип. Поэтому проверка указателя и проверка интерфейса
+дают разные результаты.
+
+```go
+var car *Car
+var vehicle Vehicle = car
+
+fmt.Println(car == nil, vehicle == nil) // true false
+fmt.Printf("%T\n", vehicle)             // *main.Car
+
+pointer, ok := vehicle.(*Car)
+fmt.Println(pointer == nil, ok) // true true
+```
+
+Утверждение успешно, потому что динамический тип совпадает с `*Car`, даже если сам указатель нулевой.
+В этом примере вызов `vehicle.Move()` вызовет панику: метод `Car.Move` принимает значение `Car`, а для его
+получения пришлось бы разыменовать nil-указатель. Метод с получателем-указателем может обработать `nil`
+в своём теле, если это предусмотрено его реализацией.
+
+Частый источник ошибки — возврат типизированного nil-указателя из функции с результатом `error`. Встроенный
+интерфейс `error` требует метод `Error() string`. Если вернуть nil-указатель типа `*RouteError`, реализующего
+этот метод, вызывающий код получит ненулевой `error`. При успехе возвращайте явно `nil`.
+
+```go
+type RouteError struct{}
+
+func (*RouteError) Error() string { return "маршрут недоступен" }
+
+func checkRoute(available bool) error {
+	if available {
+		return nil
+	}
+	return &RouteError{}
+}
+```
+
+```go
+var routeErr *RouteError
+var err error = routeErr
+fmt.Println(err == nil)             // false
+fmt.Println(checkRoute(true) == nil) // true
+fmt.Println(checkRoute(false))      // маршрут недоступен
+```
+
+## Сравнение интерфейсных значений
+
+Два интерфейсных значения равны, если оба равны `nil` либо их динамические типы совпадают и динамические
+значения равны. При сравнении двух значений типа `any` компилятор разрешает `==`. Если динамические
+типы совпадут и окажутся несравнимыми, попытка сравнить сами значения вызовет панику.
+
+```go
+var number any = 7
+fmt.Println(number == any(7), number == any(int64(7))) // true false
+
+var list any = []int{7}
+fmt.Println(list == nil, list == number) // false false
+
+// _ = list == any([]int{7}) // Паника: общий динамический тип []int несравним.
+```
+
+У `list` и `number` разные динамические типы, поэтому сравнения содержимого здесь нет. По той же причине
+проверка `list == nil` безопасна. Использование среза как ключа `map[any]string` также вызовет панику:
+ключ должен быть сравним по своему динамическому типу.
 
 ## Источники
 
-- [Go Specification · String types](https://go.dev/ref/spec#String_types)
-- [Go Specification · Slice expressions](https://go.dev/ref/spec#Slice_expressions)
-- `strings` · [ToUpper](https://pkg.go.dev/strings#ToUpper), [ToLower](https://pkg.go.dev/strings#ToLower)
-- [Реализация strings.ToUpper](https://go.dev/src/strings/strings.go#L668)
-- [ECMAScript · String.prototype.toUpperCase](https://tc39.es/ecma262/#sec-string.prototype.touppercase)
-- `strings` · [HasPrefix](https://pkg.go.dev/strings#HasPrefix), [HasSuffix](https://pkg.go.dev/strings#HasSuffix)
-- `strings` · [Contains](https://pkg.go.dev/strings#Contains), [ContainsAny](https://pkg.go.dev/strings#ContainsAny)
-- `strings` · [Count](https://pkg.go.dev/strings#Count), [Join](https://pkg.go.dev/strings#Join)
-- [Реализация strings.Join](https://go.dev/src/strings/strings.go#L468)
-- `strings` · [Replace](https://pkg.go.dev/strings#Replace), [ReplaceAll](https://pkg.go.dev/strings#ReplaceAll)
-- `strings` · [Split](https://pkg.go.dev/strings#Split), [Fields](https://pkg.go.dev/strings#Fields)
-- `strings` · [Trim](https://pkg.go.dev/strings#Trim), [TrimLeft](https://pkg.go.dev/strings#TrimLeft),
-  [TrimRight](https://pkg.go.dev/strings#TrimRight)
-- `strings` · [TrimFunc](https://pkg.go.dev/strings#TrimFunc), [TrimLeftFunc](https://pkg.go.dev/strings#TrimLeftFunc),
-  [TrimRightFunc](https://pkg.go.dev/strings#TrimRightFunc)
-- `strings` · [TrimSpace](https://pkg.go.dev/strings#TrimSpace), [TrimPrefix](https://pkg.go.dev/strings#TrimPrefix),
-  [TrimSuffix](https://pkg.go.dev/strings#TrimSuffix)
-- `strings` · [Index](https://pkg.go.dev/strings#Index), [LastIndex](https://pkg.go.dev/strings#LastIndex)
-- `strings` · [IndexAny](https://pkg.go.dev/strings#IndexAny), [LastIndexAny](https://pkg.go.dev/strings#LastIndexAny)
-- [unicode.IsSpace](https://pkg.go.dev/unicode#IsSpace) · [fmt · Printing](https://pkg.go.dev/fmt#hdr-Printing)
+- [Go Specification — объявления и композиция интерфейсов](https://go.dev/ref/spec#Interface_types)
+- [Go Specification — переменные, статический и динамический типы](https://go.dev/ref/spec#Variables)
+- [Go Specification — присваивание и копирование значений](https://go.dev/ref/spec#Assignments)
+- [Go Specification — наборы методов](https://go.dev/ref/spec#Method_sets)
+- [Go Specification — вызов метода и автоматическое взятие адреса](https://go.dev/ref/spec#Calls)
+- [Go Specification — утверждения типа](https://go.dev/ref/spec#Type_assertions)
+- [Go Specification — type switch](https://go.dev/ref/spec#Type_switches)
+- [Go Specification — сравнения](https://go.dev/ref/spec#Comparison_operators)
+- [Go Specification — типы map](https://go.dev/ref/spec#Map_types)
+- [Go FAQ — типизированный nil в error](https://go.dev/doc/faq#nil_error)
+- [Go Code Review Comments — объявление интерфейсов у потребителя](https://go.dev/wiki/CodeReviewComments#interfaces)
+- [Стандартная библиотека — io.ReadWriter](https://pkg.go.dev/io#ReadWriter)
+- [Стандартная библиотека — bytes.NewBufferString](https://pkg.go.dev/bytes#NewBufferString)
+- [Стандартная библиотека — fmt.Println](https://pkg.go.dev/fmt#Println)
