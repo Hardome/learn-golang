@@ -1,235 +1,209 @@
-# Множественная реализация интерфейсов
+# Проверка типа интерфейса
 
-Один тип в Go может одновременно реализовать несколько интерфейсов. Для каждого интерфейса компилятор
-сравнивает его требования с **набором методов** типа. Тип реализует интерфейс, если в его наборе есть
-все требуемые методы с совпадающими именами и сигнатурами. Реализация определяется неявно, без объявления
-вроде `implements`. Дополнительные методы типа этому не мешают.
+У интерфейсной переменной есть **статический тип**, заданный при объявлении. Когда в неё записывают
+значение, интерфейс хранит **динамическое значение** и его конкретный тип. Например, переменная типа
+`Movable` может сейчас хранить `Rectangle`, а после присваивания — `Circle`.
 
-Запускаемые примеры собраны в [hello.go](hello.go). Команда для запуска — `go run hello.go`.
+**Type assertion** (подтверждение типа) в форме `x.(T)` проверяет содержимое интерфейса во время
+выполнения. Если `T` — конкретный тип, проверяется точное совпадение с динамическим типом.
+Если `T` — интерфейс, проверяется, реализует ли его динамический тип. При успехе результат имеет
+статический тип `T`.
 
-## Один тип для нескольких интерфейсов
+Полную программу можно запустить командой `go run hello.go`. [Запускаемые примеры](hello.go)
 
-`Movable` требует метод `move()`, а `Drawable` — метод `draw()`. У `Rectangle` есть оба метода и метод `area()`
-для вычисления площади.
+## Проверка на конкретный тип
+
+В примерах `Rectangle` и `Circle` реализуют `Movable` благодаря методу `move()`.
+`Point` описывает координаты и методов не имеет.
 
 ```go
 type Movable interface {
 	move()
 }
 
-type Drawable interface {
-	draw()
-}
-
 type Rectangle struct {
-	width, height int
+	x, y, width, height int
 }
 
 func (r Rectangle) move() {
 	fmt.Println("Перемещаем прямоугольник")
 }
 
+type Circle struct {
+	x, y, radius int
+}
+
+func (c Circle) move() {
+	fmt.Println("Перемещаем круг")
+}
+
+type Point struct {
+	x, y int
+}
+```
+
+Форма `value, ok := x.(T)` называется **comma-ok**. При совпадении `value` получает сохранённое
+значение, а `ok` равно `true`. При несовпадении `value` получает **нулевое значение типа `T`**,
+а `ok` равно `false`. Для структуры это структура с нулевыми значениями полей.
+
+```go
+var shape Movable = Rectangle{x: 20, y: 10, width: 150, height: 100}
+
+rect, ok := shape.(Rectangle)
+fmt.Println(ok, rect) // true {20 10 150 100}
+
+circle, ok := shape.(Circle)
+fmt.Println(ok, circle) // false {0 0 0}
+```
+
+Обе проверки компилируются, потому что `Movable` может хранить значение любого из этих типов.
+Вторая возвращает `false`, потому что сейчас внутри `shape` лежит `Rectangle`. Нулевое значение
+может быть и результатом успешной проверки, если именно его сохранили в интерфейсе. Успех определяют
+по `ok`. Если значение нужно только при успехе, объявите его внутри условия `if`.
+
+```go
+if rect, ok := shape.(Rectangle); ok {
+	fmt.Println(rect.width) // 150
+}
+```
+
+### Паника и ошибка компиляции
+
+Однорезультатная форма `value := x.(T)` при неудачной проверке вызывает **панику**. Она подходит,
+когда совпадение гарантировано логикой программы. Если возможны разные типы, форма comma-ok позволяет
+обработать несовпадение как обычную ветку.
+
+```go
+fmt.Println(shape.(Rectangle).height) // 100
+
+// _ = shape.(Circle)   // Паника при выполнении: внутри shape находится Rectangle.
+// _, _ = shape.(Point) // Ошибка компиляции: у Point нет метода move.
+```
+
+В случае `Point` компилятору достаточно статического типа `Movable`. Значение `Point` никогда
+не может попасть в такую переменную. Даже форма с `ok` отклоняется до запуска программы.
+Если статический тип переменной — `any` (псевдоним `interface{}`), `Point` в ней хранить можно.
+
+## Проверка на другой интерфейс
+
+Когда справа от точки указан интерфейс, проверка отвечает на вопрос, есть ли у динамического типа
+все требуемые методы. Это позволяет обратиться к методу, которого нет в исходном статическом типе.
+Связь между интерфейсами заранее объявлять не требуется. [Урок о реализации нескольких интерфейсов][lesson-032]
+
+```go
+type Drawable interface {
+	draw()
+}
+
 func (r Rectangle) draw() {
 	fmt.Println("Рисуем прямоугольник")
 }
 
-func (r Rectangle) area() int {
-	return r.width * r.height
+func drawIfPossible(shape Movable) {
+	if drawable, ok := shape.(Drawable); ok {
+		drawable.draw()
+	}
 }
 ```
 
-По типу параметра видно, какой метод нужен функции. `moveObject` можно вызвать со значением любого типа,
-реализующего `Movable`. Умение рисовать для этой функции необязательно.
+Внутри `if` переменная `drawable` имеет статический тип `Drawable`. При успешной проверке
+в ней хранится то же динамическое значение, поэтому вызов выполняет `Rectangle.draw`.
 
 ```go
-func moveObject(obj Movable) {
-	obj.move()
-}
+drawIfPossible(Rectangle{}) // Рисуем прямоугольник
 
-func drawObject(obj Drawable) {
-	obj.draw()
-}
+var round Movable = Circle{}
+drawable, ok := round.(Drawable)
+fmt.Println(ok, drawable == nil) // false true
 ```
 
-Компилятор проверяет реализацию и при передаче аргумента, и при присваивании интерфейсной переменной.
-Один и тот же `rect` подходит для обоих интерфейсов.
+У `Circle` нет метода `draw()`, поэтому результат неудачной проверки — нулевое значение
+типа `Drawable`, то есть `nil`.
+
+## Nil-интерфейс и интерфейс с nil-указателем
+
+У nil-интерфейса **нет динамического типа**. Любая допустимая проверка такого значения завершается
+неудачей. Если же в интерфейс записать nil-указатель, динамический тип будет типом указателя.
+Проверка на этот тип пройдёт, хотя сам указатель останется равным `nil`.
 
 ```go
-rect := Rectangle{width: 3, height: 4}
-moveObject(rect)          // Перемещаем прямоугольник
-drawObject(rect)          // Рисуем прямоугольник
-fmt.Println(rect.area()) // 12
+var empty Movable
+_, ok := empty.(*Rectangle)
+fmt.Println(empty == nil, ok) // true false
 
-var movable Movable = rect
-var drawable Drawable = rect
-movable.move()  // Перемещаем прямоугольник
-drawable.draw() // Рисуем прямоугольник
+var pointer *Rectangle
+var shape Movable = pointer
+rect, ok := shape.(*Rectangle)
+fmt.Println(shape == nil, ok, rect == nil) // false true true
 
-// movable.draw()      // Ошибка компиляции: в Movable нет метода draw.
-// drawObject(movable) // Ошибка компиляции: Movable не реализует Drawable.
+_, ok = shape.(Rectangle)
+fmt.Println(ok) // false
 ```
 
-У переменной `movable` статический тип `Movable` и динамический тип `Rectangle`. **Какие методы можно вызвать,
-определяет статический тип интерфейса.** Компилятор знает, что через `movable` можно вызвать `move()`.
-При вызове выполнится реализация `Rectangle.move`. Наличие `draw()` у текущего динамического значения
-не делает `movable` пригодным для прямой передачи в `drawObject`.
+Обе проверки на `Rectangle` и `*Rectangle` допустимы. Метод `move()` объявлен с получателем
+`Rectangle` и входит в набор методов обоих типов. При этом `Rectangle` и `*Rectangle` — разные
+конкретные типы. `ok == true` подтверждает тип значения, поэтому перед разыменованием указателя
+его нужно отдельно проверить на `nil`, если такой указатель допустим.
 
-## Встраивание интерфейсов
+## Выбор по динамическому типу (type switch)
 
-Если функции нужно и читать, и записывать данные через один аргумент, оба требования можно объединить.
-Имя интерфейса внутри объявления другого интерфейса **добавляет его методы в набор методов внешнего интерфейса**.
-Встраивание объединяет требования. Тела методов по-прежнему определяет конкретный тип.
+Если требуется обработать несколько типов, используйте `switch value := x.(type)`.
+Запись `x.(type)` доступна только в заголовке type switch. Ветка с конкретным типом требует точного
+совпадения. Ветка с интерфейсом подходит, если динамический тип реализует этот интерфейс.
+`case nil` подходит только для nil-интерфейса.
 
 ```go
-type Reader interface {
-	read() string
-}
-
-type Writer interface {
-	write(string)
-}
-
-type ReaderWriter interface {
-	Reader
-	Writer
+func describeShape(shape any) {
+	switch value := shape.(type) {
+	case Rectangle:
+		fmt.Printf("Прямоугольник %d × %d\n", value.width, value.height)
+	case Circle:
+		fmt.Printf("Круг с радиусом %d\n", value.radius)
+	case *Rectangle:
+		fmt.Printf("Указатель на Rectangle: nil = %t\n", value == nil)
+	case Movable:
+		fmt.Printf("Movable типа %T\n", value)
+	case int, bool:
+		fmt.Printf("Простое значение типа %T\n", value)
+	case nil:
+		fmt.Println("Nil-интерфейс")
+	default:
+		fmt.Printf("Неизвестный тип %T\n", value)
+	}
 }
 ```
 
-`ReaderWriter` требует одновременно `read() string` и `write(string)`. Множество подходящих конкретных
-типов — это **пересечение** множеств типов, реализующих `Reader` и `Writer`.
+Выполняется **первая подходящая ветка**. `Rectangle` подходит и для `case Rectangle`, и для `case Movable`.
+Если переставить `case Movable` выше, она перехватит прямоугольники. `default` срабатывает, когда
+совпадений нет. Переход к следующей ветке через `fallthrough` в type switch запрещён.
 
-### Реализация составного интерфейса
-
-`TextBuffer` хранит последнюю записанную строку в памяти. Методы объявлены с получателем `*TextBuffer`,
-поэтому нужный набор методов есть у `*TextBuffer`. Метод `write` использует указатель, чтобы обновить
-поле исходного буфера. Метод `read` использует такой же тип получателя для согласованности.
+`value` объявляется отдельно в каждой ветке. При одном типе в `case` переменная имеет именно этот
+статический тип. Поэтому в `case Rectangle` доступны поля `width` и `height`, а в `case Movable` —
+метод `move()`. В `case int, bool`, `case nil` и `default` переменная сохраняет статический тип
+исходного выражения, здесь `any`.
 
 ```go
-type TextBuffer struct {
-	text string
-}
-
-func (b *TextBuffer) read() string {
-	return b.text
-}
-
-func (b *TextBuffer) write(text string) {
-	b.text = text
-}
-
-func writeAndRead(stream ReaderWriter, text string) string {
-	stream.write(text)
-	return stream.read()
-}
+describeShape(Rectangle{width: 150, height: 100}) // Прямоугольник 150 × 100
+describeShape(Circle{radius: 70})                 // Круг с радиусом 70
+describeShape((*Rectangle)(nil))                  // Указатель на Rectangle: nil = true
+describeShape(&Circle{})                         // Movable типа *main.Circle
+describeShape(true)                              // Простое значение типа bool
+describeShape(nil)                               // Nil-интерфейс
+describeShape(Point{x: 20, y: 10})                // Неизвестный тип main.Point
 ```
 
-Вызов `buffer.write(...)` допустим для адресуемой переменной `buffer`. Go трактует его как
-`(&buffer).write(...)`. При передаче аргумента интерфейсного типа проверяется набор методов типа самого
-аргумента, поэтому адрес нужно передать явно. Подробнее об этом в [уроке об интерфейсах и указателях][lesson-031].
-
-```go
-var buffer TextBuffer
-buffer.write("Черновик")
-fmt.Println(buffer.read()) // Черновик
-
-fmt.Println(writeAndRead(&buffer, "Привет, Go!")) // Привет, Go!
-fmt.Println(buffer.read())                       // Привет, Go!
-
-// writeAndRead(buffer, "Привет, Go!") // Ошибка компиляции: методы имеют получатель *TextBuffer.
-```
-
-### Присваивание между интерфейсами
-
-`ReaderWriter` можно присвоить переменной типа `Reader` или `Writer`. Его статический тип уже гарантирует
-наличие методов каждого из этих интерфейсов. В примере оба интерфейсных значения содержат указатель на
-тот же буфер, поэтому чтение через `reader` видит запись через `writer`.
-
-```go
-var stream ReaderWriter = &buffer
-var reader Reader = stream
-var writer Writer = stream
-
-writer.write("Обновлено")
-fmt.Println(reader.read()) // Обновлено
-
-// stream = reader // Ошибка компиляции: Reader не гарантирует наличие write.
-```
-
-Функции, которая только записывает, достаточно `Writer`. Такой контракт позволяет передавать и реализации
-только с записью. В стандартной библиотеке `io.ReadWriter` таким же образом объединяет `io.Reader` и `io.Writer`.
-
-## Встроенный интерфейс и явно объявленный метод
-
-Интерфейс может одновременно встраивать другой интерфейс и объявлять собственные сигнатуры. У
-`ReaderWriterWithMethod` тот же набор методов, что и у `ReaderWriter`. Объявление `write(string)` добавляет
-требование к методу напрямую. Для соответствия `Writer` этого достаточно, потому что `Writer` требует
-только этот метод.
-
-```go
-type ReaderWriterWithMethod interface {
-	Reader
-	write(string)
-}
-
-func writeToStream(writer Writer, text string) {
-	writer.write(text)
-}
-```
-
-Присваивание допустимо в обе стороны. Оба интерфейса гарантируют одинаковые методы, хотя являются отдельно
-объявленными именованными типами. При передаче `mixed` в `writeToStream` компилятор проверяет наличие
-`write(string)` у его статического типа.
-
-```go
-var mixed ReaderWriterWithMethod = stream
-writeToStream(mixed, "Новая строка")
-stream = mixed
-fmt.Println(stream.read()) // Новая строка
-```
-
-Если в `Writer` добавится ещё один метод, `ReaderWriter` автоматически получит это требование через
-встраивание. `ReaderWriterWithMethod` сохранит прежний набор методов, поскольку в нём объявлен только
-`write(string)` и встроен `Reader`.
-
-### Совпадающие имена методов
-
-Если два встроенных интерфейса требуют метод с одним именем, **сигнатуры должны совпадать**. Одного метода
-`close() error` достаточно для обоих требований. Если один интерфейс требует `close() error`, а другой
-`close()`, объявление составного интерфейса вызовет ошибку компиляции. В одном наборе методов имя должно
-однозначно определять метод.
-
-```go
-type ReadCloser interface {
-	Reader
-	close() error
-}
-
-type WriteCloser interface {
-	Writer
-	close() error
-}
-
-type ReadWriteCloser interface {
-	ReadCloser
-	WriteCloser
-}
-
-// Ошибка компиляции: сигнатура close() конфликтует с close() error из ReadCloser.
-// type InvalidCloser interface {
-//     ReadCloser
-//     close()
-// }
-```
+Здесь `any` позволяет передать и фигуры, и значения без метода `move()`. Если функция работала бы
+только с `Movable`, её параметр можно было бы сузить до этого интерфейса, убрав несовместимые
+ветки `int` и `bool`. Когда действие одинаково для всех фигур, достаточно вызвать `shape.move()`
+через `Movable`. Проверка типа нужна, когда действие зависит от конкретного типа или от наличия
+методов другого интерфейса.
 
 ## Источники
 
-- [Go Specification — Basic interfaces](https://go.dev/ref/spec#Basic_interfaces)
-- [Go Specification — Embedded interfaces](https://go.dev/ref/spec#Embedded_interfaces)
-- [Go Specification — Implementing an interface](https://go.dev/ref/spec#Implementing_an_interface)
+- [Go Specification — Variables](https://go.dev/ref/spec#Variables)
+- [Go Specification — Type assertions](https://go.dev/ref/spec#Type_assertions)
+- [Go Specification — Type switches](https://go.dev/ref/spec#Type_switches)
 - [Go Specification — Method sets](https://go.dev/ref/spec#Method_sets)
-- [Go Specification — Selectors](https://go.dev/ref/spec#Selectors)
-- [Go Specification — Assignability](https://go.dev/ref/spec#Assignability)
-- [Go Specification — Calls](https://go.dev/ref/spec#Calls)
-- [Стандартная библиотека — io.ReadWriter](https://pkg.go.dev/io#ReadWriter)
+- [Go FAQ — Why is my nil error value not equal to nil?](https://go.dev/doc/faq#nil_error)
 
-[lesson-031]: https://github.com/Hardome/learn-golang/tree/lesson-031-interfaces-and-struct-pointers
+[lesson-032]: https://github.com/Hardome/learn-golang/tree/lesson-032-multiple-interface-implementation

@@ -6,107 +6,110 @@ type Movable interface {
 	move()
 }
 
-type Drawable interface {
-	draw()
-}
-
 type Rectangle struct {
-	width, height int
+	x, y, width, height int
 }
 
 func (r Rectangle) move() {
 	fmt.Println("Перемещаем прямоугольник")
 }
 
+type Circle struct {
+	x, y, radius int
+}
+
+func (c Circle) move() {
+	fmt.Println("Перемещаем круг")
+}
+
+type Point struct {
+	x, y int
+}
+
+func demonstrateConcreteAssertions() {
+	var shape Movable = Rectangle{x: 20, y: 10, width: 150, height: 100}
+
+	rect, ok := shape.(Rectangle)
+	fmt.Println(ok, rect) // true {20 10 150 100}
+
+	circle, ok := shape.(Circle)
+	fmt.Println(ok, circle) // false {0 0 0}
+
+	if rect, ok := shape.(Rectangle); ok {
+		fmt.Println(rect.width) // 150
+	}
+
+	fmt.Println(shape.(Rectangle).height) // 100
+}
+
+type Drawable interface {
+	draw()
+}
+
 func (r Rectangle) draw() {
 	fmt.Println("Рисуем прямоугольник")
 }
 
-func (r Rectangle) area() int {
-	return r.width * r.height
+func drawIfPossible(shape Movable) {
+	if drawable, ok := shape.(Drawable); ok {
+		drawable.draw()
+	}
 }
 
-func moveObject(obj Movable) {
-	obj.move()
+func demonstrateInterfaceAssertions() {
+	drawIfPossible(Rectangle{}) // Рисуем прямоугольник
+
+	var round Movable = Circle{}
+	drawable, ok := round.(Drawable)
+	fmt.Println(ok, drawable == nil) // false true
 }
 
-func drawObject(obj Drawable) {
-	obj.draw()
+func demonstrateNilAssertions() {
+	var empty Movable
+	_, ok := empty.(*Rectangle)
+	fmt.Println(empty == nil, ok) // true false
+
+	var pointer *Rectangle
+	var shape Movable = pointer
+	rect, ok := shape.(*Rectangle)
+	fmt.Println(shape == nil, ok, rect == nil) // false true true
+
+	_, ok = shape.(Rectangle)
+	fmt.Println(ok) // false
 }
 
-func demonstrateRectangle() {
-	rect := Rectangle{width: 3, height: 4}
-	moveObject(rect)         // Перемещаем прямоугольник
-	drawObject(rect)         // Рисуем прямоугольник
-	fmt.Println(rect.area()) // 12
-
-	var movable Movable = rect
-	var drawable Drawable = rect
-	movable.move()  // Перемещаем прямоугольник
-	drawable.draw() // Рисуем прямоугольник
+func describeShape(shape any) {
+	switch value := shape.(type) {
+	case Rectangle:
+		fmt.Printf("Прямоугольник %d × %d\n", value.width, value.height)
+	case Circle:
+		fmt.Printf("Круг с радиусом %d\n", value.radius)
+	case *Rectangle:
+		fmt.Printf("Указатель на Rectangle: nil = %t\n", value == nil)
+	case Movable:
+		fmt.Printf("Movable типа %T\n", value)
+	case int, bool:
+		fmt.Printf("Простое значение типа %T\n", value)
+	case nil:
+		fmt.Println("Nil-интерфейс")
+	default:
+		fmt.Printf("Неизвестный тип %T\n", value)
+	}
 }
 
-type Reader interface {
-	read() string
-}
-
-type Writer interface {
-	write(string)
-}
-
-type ReaderWriter interface {
-	Reader
-	Writer
-}
-
-type TextBuffer struct {
-	text string
-}
-
-func (b *TextBuffer) read() string {
-	return b.text
-}
-
-func (b *TextBuffer) write(text string) {
-	b.text = text
-}
-
-func writeAndRead(stream ReaderWriter, text string) string {
-	stream.write(text)
-	return stream.read()
-}
-
-type ReaderWriterWithMethod interface {
-	Reader
-	write(string)
-}
-
-func writeToStream(writer Writer, text string) {
-	writer.write(text)
-}
-
-func demonstrateTextBuffer() {
-	var buffer TextBuffer
-	buffer.write("Черновик")
-	fmt.Println(buffer.read()) // Черновик
-
-	fmt.Println(writeAndRead(&buffer, "Привет, Go!")) // Привет, Go!
-	fmt.Println(buffer.read())                        // Привет, Go!
-
-	var stream ReaderWriter = &buffer
-	var reader Reader = stream
-	var writer Writer = stream
-
-	writer.write("Обновлено")
-	fmt.Println(reader.read()) // Обновлено
-
-	var mixed ReaderWriterWithMethod = stream
-	writeToStream(mixed, "Новая строка")
-	stream = mixed
-	fmt.Println(stream.read()) // Новая строка
+func demonstrateTypeSwitch() {
+	describeShape(Rectangle{width: 150, height: 100}) // Прямоугольник 150 × 100
+	describeShape(Circle{radius: 70})                 // Круг с радиусом 70
+	describeShape((*Rectangle)(nil))                  // Указатель на Rectangle: nil = true
+	describeShape(&Circle{})                          // Movable типа *main.Circle
+	describeShape(true)                               // Простое значение типа bool
+	describeShape(nil)                                // Nil-интерфейс
+	describeShape(Point{x: 20, y: 10})                // Неизвестный тип main.Point
 }
 
 func main() {
-	demonstrateRectangle()
-	demonstrateTextBuffer()
+	demonstrateConcreteAssertions()
+	demonstrateInterfaceAssertions()
+	demonstrateNilAssertions()
+	demonstrateTypeSwitch()
 }
