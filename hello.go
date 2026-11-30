@@ -3,33 +3,61 @@ package main
 import (
 	"fmt"
 	"sync"
+	"time"
 )
 
-func sum(n int) int {
-	total := 0
-	for i := 1; i <= n; i++ {
-		total += i
-	}
-	return total
+func reportWork(id int) {
+	fmt.Printf("Горутина %d начала работу\n", id)
+	time.Sleep(10 * time.Millisecond) // Имитация работы.
+	fmt.Printf("Горутина %d завершила работу\n", id)
 }
 
-func printSum(n int) {
-	fmt.Printf("%d - %d\n", n, sum(n))
+func waitWithClosure() {
+	var wg sync.WaitGroup
+	wg.Add(2)
+
+	work := func(id int) {
+		defer wg.Done()
+		reportWork(id)
+	}
+
+	go work(1)
+	go work(2)
+
+	wg.Wait()
+	fmt.Println("Обе задачи завершены") // После сообщений обеих горутин.
+}
+
+func calculateSquare(n int, result *int, wg *sync.WaitGroup) {
+	defer wg.Done()
+	*result = n * n
+}
+
+func waitForResults() {
+	var wg sync.WaitGroup
+	var first, second int
+	wg.Add(2)
+
+	go calculateSquare(2, &first, &wg)
+	go calculateSquare(3, &second, &wg)
+
+	wg.Wait()
+	fmt.Println("Квадраты:", first, second) // Квадраты: 4 9
+}
+
+func waitWithGo() {
+	var wg sync.WaitGroup
+
+	wg.Go(func() { reportWork(1) })
+	wg.Go(func() { reportWork(2) })
+
+	wg.Wait()
+	fmt.Println("Обе задачи завершены") // После сообщений обеих горутин.
 }
 
 func main() {
-	const count = 6
-	var tasks sync.WaitGroup
-	tasks.Add(count)
-
-	// Горутины печатают 1 - 1, 2 - 3, 3 - 6, 4 - 10, 5 - 15 и 6 - 21 в произвольном порядке.
-	for n := 1; n <= count; n++ {
-		go func(limit int) {
-			defer tasks.Done()
-			printSum(limit)
-		}(n)
-	}
-
-	tasks.Wait()
-	fmt.Println("Конец main") // Всегда последняя строка.
+	// Порядок сообщений разных горутин может меняться.
+	waitWithClosure()
+	waitForResults()
+	waitWithGo()
 }
