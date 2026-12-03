@@ -2,67 +2,81 @@ package main
 
 import "fmt"
 
-func sendSquare(n int, ch chan int) {
-	ch <- n * n
+func sendValue(ch chan int, value int) {
+	ch <- value
+	close(ch)
 }
 
-func receiveResult() {
-	result := make(chan int)
-	go sendSquare(5, result)
-	fmt.Println(<-result) // 25
-}
-
-func answerWithSquare(ch chan int) {
-	n := <-ch
-	ch <- n * n
-}
-
-func exchangeValues() {
+func receiveAfterClose() {
 	ch := make(chan int)
-	go answerWithSquare(ch)
+	go sendValue(ch, 10)
 
-	ch <- 4
-	fmt.Println(<-ch) // 16
+	fmt.Println(<-ch) // 10
+	fmt.Println(<-ch) // 0
+	fmt.Println(<-ch) // 0
 }
 
-func useBufferedChannel() {
+func distinguishZeroFromClose() {
+	ch := make(chan int)
+	go sendValue(ch, 0)
+
+	value, ok := <-ch
+	fmt.Println(value, ok) // 0 true
+
+	value, ok = <-ch
+	fmt.Println(value, ok) // 0 false
+}
+
+func sendNumbers(ch chan int) {
+	for _, value := range []int{10, 12, 15} {
+		ch <- value
+	}
+	close(ch)
+}
+
+func readUntilClosed() {
+	ch := make(chan int)
+	go sendNumbers(ch)
+
+	for {
+		value, ok := <-ch
+		if !ok {
+			break
+		}
+		fmt.Println(value) // 10, 12, 15 на отдельных строках
+	}
+	fmt.Println("Поток завершён") // Поток завершён
+}
+
+func readWithRange() {
+	ch := make(chan int)
+	go sendNumbers(ch)
+
+	for value := range ch {
+		fmt.Println(value) // 10, 12, 15 на отдельных строках
+	}
+}
+
+func drainClosedBuffer() {
 	ch := make(chan int, 3)
 	ch <- 10
 	ch <- 3
-	ch <- 24
-	fmt.Println(len(ch), cap(ch)) // 3 3
+	close(ch)
 
-	fmt.Println(<-ch)             // 10
-	fmt.Println(<-ch)             // 3
-	fmt.Println(<-ch)             // 24
-	fmt.Println(len(ch), cap(ch)) // 0 3
-}
+	value, ok := <-ch
+	fmt.Println(value, ok) // 10 true
 
-func bufferedValue(n int) chan int {
-	ch := make(chan int, 1)
-	ch <- n
-	return ch
-}
+	value, ok = <-ch
+	fmt.Println(value, ok) // 3 true
 
-func squareResult(n int) chan int {
-	ch := make(chan int)
-	go sendSquare(n, ch)
-	return ch
+	value, ok = <-ch
+	fmt.Println(value, ok) // 0 false
 }
 
 func main() {
-	var ch chan int
-	fmt.Println(ch == nil) // true
-	ch = make(chan int)
-	fmt.Println(ch == nil) // false
-
-	receiveResult()
-	exchangeValues()
-	useBufferedChannel()
-
-	fmt.Println(<-bufferedValue(5)) // 5
-	fmt.Println(<-squareResult(5))  // 25
-
-	var nilChannel chan int
-	fmt.Println(len(nilChannel), cap(nilChannel)) // 0 0
+	receiveAfterClose()
+	distinguishZeroFromClose()
+	readUntilClosed()
+	readWithRange()
+	drainClosedBuffer()
 }
