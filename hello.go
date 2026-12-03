@@ -2,72 +2,79 @@ package main
 
 import "fmt"
 
-func doubleValue(ch chan int) {
-	value := <-ch
-	ch <- value * 2
+func sendSquare(number int, result chan<- int) {
+	fmt.Println("Вычисляем квадрат числа", number) // Вычисляем квадрат числа 5
+	result <- number * number
 }
 
-func exchangeValues() {
-	ch := make(chan int)
-	go doubleValue(ch)
-
-	ch <- 22
-	fmt.Println(<-ch) // 44
+func waitForSquare() {
+	result := make(chan int)
+	go sendSquare(5, result)
+	fmt.Println(<-result) // 25
 }
 
-func sendValue(out chan<- int, value int) {
-	out <- value
+func fillSquares(limit int, results map[int]int, done chan<- struct{}) {
+	for number := 1; number <= limit; number++ {
+		results[number] = number * number
+	}
+	close(done)
 }
 
-func sendThroughParameter() {
-	ch := make(chan int)
-	go sendValue(ch, 22)
-	fmt.Println(<-ch) // 22
+func waitForSquares() {
+	const limit = 5
+	results := make(map[int]int)
+	done := make(chan struct{})
+	go fillSquares(limit, results, done)
+
+	<-done
+	for number := 1; number <= limit; number++ {
+		fmt.Printf("%d -> %d\n", number, results[number]) // 1 -> 1, 2 -> 4, 3 -> 9, 4 -> 16, 5 -> 25
+	}
 }
 
-func receiveValue(in <-chan int) int {
-	return <-in
+func sumAndSignal(limit int, done chan<- struct{}) {
+	total := 0
+	for number := 1; number <= limit; number++ {
+		total += number
+	}
+	fmt.Printf("Сумма первых %d чисел: %d\n", limit, total) // 4: 10, 5: 15, 6: 21, 7: 28
+	done <- struct{}{}
 }
 
-func receiveThroughParameter() {
-	ch := make(chan int)
+func waitForSums() {
+	const workers = 4
+	done := make(chan struct{})
+
+	for index := 0; index < workers; index++ {
+		go sumAndSignal(index+4, done)
+	}
+
+	for received := 0; received < workers; received++ {
+		<-done
+	}
+	fmt.Println("Все суммы вычислены") // Все суммы вычислены
+}
+
+func receiveSecondSignalFirst() {
+	completed := make(chan int)
+	allowFirst := make(chan struct{})
+
 	go func() {
-		ch <- 123
+		<-allowFirst
+		completed <- 1
+	}()
+	go func() {
+		completed <- 2
 	}()
 
-	fmt.Println(receiveValue(ch)) // 123
-}
-
-func shareBuffer() {
-	ch := make(chan int, 1)
-	var sender chan<- int = ch
-	var receiver <-chan int = ch
-
-	sender <- 22
-	fmt.Println(len(receiver), cap(receiver)) // 1 1
-	fmt.Println(<-receiver)                   // 22
-
-	close(sender)
-	value, ok := <-receiver
-	fmt.Println(value, ok) // 0 false
-}
-
-func produceValue(value int) <-chan int {
-	out := make(chan int)
-	go func() {
-		out <- value
-		close(out)
-	}()
-	return out
+	fmt.Println(<-completed) // 2
+	close(allowFirst)
+	fmt.Println(<-completed) // 1
 }
 
 func main() {
-	exchangeValues()
-	sendThroughParameter()
-	receiveThroughParameter()
-	shareBuffer()
-
-	for value := range produceValue(22) {
-		fmt.Println(value) // 22
-	}
+	waitForSquare()
+	waitForSquares()
+	waitForSums()
+	receiveSecondSignalFirst()
 }
