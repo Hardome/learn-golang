@@ -1,54 +1,51 @@
 package main
 
-import "fmt"
+import (
+	"flag"
+	"fmt"
+	"sync"
+)
 
-func sendFactorials(limit int, output chan<- int) {
-	defer close(output)
-
-	factorial := 1
-	for number := 1; number <= limit; number++ {
-		factorial *= number
-		output <- factorial
+func incrementIfInitial(value *int) {
+	if *value == 22 {
+		(*value)++
 	}
 }
 
-func receiveWithOK() {
-	factorials := make(chan int)
-	go sendFactorials(7, factorials)
+func runUpdate(update func(*int)) int {
+	value := 22
+	var workers sync.WaitGroup
 
-	for {
-		factorial, ok := <-factorials
-		if !ok {
-			break
-		}
-		fmt.Println(factorial) // 1, 2, 6, 24, 120, 720, 5040 — по одному числу в строке
+	workers.Add(2)
+	for worker := 0; worker < 2; worker++ {
+		go func() {
+			defer workers.Done()
+			update(&value)
+		}()
 	}
+
+	workers.Wait()
+	return value
 }
 
-func receiveWithRange() {
-	factorials := make(chan int)
-	go sendFactorials(7, factorials)
+func runWithMutex() int {
+	var mutex sync.Mutex
 
-	for factorial := range factorials {
-		fmt.Println(factorial) // 1, 2, 6, 24, 120, 720, 5040 — по одному числу в строке
-	}
-}
-
-func drainClosedStream() {
-	stream := make(chan int, 2)
-	stream <- 0
-	stream <- 6
-	close(stream)
-
-	for value := range stream {
-		fmt.Println(value) // 0, затем 6 — по одному числу в строке
-	}
-	value, ok := <-stream
-	fmt.Println(value, ok) // 0 false
+	return runUpdate(func(value *int) {
+		mutex.Lock()
+		defer mutex.Unlock()
+		incrementIfInitial(value)
+	})
 }
 
 func main() {
-	receiveWithOK()
-	receiveWithRange()
-	drainClosedStream()
+	raceDemo := flag.Bool("race-demo", false, "запустить пример с гонкой данных")
+	flag.Parse()
+
+	if *raceDemo {
+		fmt.Println(runUpdate(incrementIfInitial)) // Например, 23. Итог зависит от выполнения.
+		return
+	}
+
+	fmt.Println(runWithMutex()) // 23
 }
