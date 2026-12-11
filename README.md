@@ -40,6 +40,7 @@
 | 045 | [Тип `error`][lesson-045] |
 | 046 | [Встроенная функция `panic`][lesson-046] |
 | 047 | [Восстановление после паники с помощью `recover`][lesson-047] |
+| 048 | [Оператор `defer` и отложенное выполнение функций][lesson-048] |
 
 ## Запуск урока
 
@@ -88,3 +89,4 @@ go vet hello.go
 [lesson-045]: https://github.com/Hardome/learn-golang/tree/lesson-045-error-type
 [lesson-046]: https://github.com/Hardome/learn-golang/tree/lesson-046-panic
 [lesson-047]: https://github.com/Hardome/learn-golang/tree/lesson-047-recover
+[lesson-048]: https://github.com/Hardome/learn-golang/tree/lesson-048-defer
