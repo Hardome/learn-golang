@@ -2,9 +2,14 @@ package main
 
 import "fmt"
 
-func divide(x, y float64) float64 {
-	defer fmt.Println("divide: очистка") // divide: очистка перед возвратом
+func reportPanic() {
+	if value := recover(); value != nil {
+		fmt.Println("Перехвачена паника:", value)
+	}
+}
 
+func divide(x, y float64) float64 {
+	defer reportPanic()
 	if y == 0 {
 		panic("деление на ноль")
 	}
@@ -12,9 +17,6 @@ func divide(x, y float64) float64 {
 }
 
 func main() {
-	defer fmt.Println("main: первый defer") // main: первый defer (последняя строка)
-	defer fmt.Println("main: второй defer") // main: второй defer
-
-	fmt.Println(divide(15, 5))        // 3 после строки «divide: очистка»
-	fmt.Println("main: после divide") // main: после divide
+	fmt.Println(divide(15, 5))                   // 3
+	fmt.Println("main: выполнение продолжается") // main: выполнение продолжается
 }
