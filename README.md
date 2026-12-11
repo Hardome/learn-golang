@@ -37,6 +37,9 @@
 | 022 | [Пакеты и их импорт][lesson-022] |
 | 023 | [Модули][lesson-023] |
 | 044 | [Идиоматическая обработка ошибок][lesson-044] |
+| 045 | [Тип `error`][lesson-045] |
+| 046 | [Встроенная функция `panic`][lesson-046] |
+| 047 | [Восстановление после паники с помощью `recover`][lesson-047] |
 
 ## Запуск урока
 
@@ -82,3 +85,6 @@ go vet hello.go
 [lesson-022]: https://github.com/Hardome/learn-golang/tree/lesson-022-packages-and-imports
 [lesson-023]: https://github.com/Hardome/learn-golang/tree/lesson-023-modules
 [lesson-044]: https://github.com/Hardome/learn-golang/tree/lesson-044-error-handling
+[lesson-045]: https://github.com/Hardome/learn-golang/tree/lesson-045-error-type
+[lesson-046]: https://github.com/Hardome/learn-golang/tree/lesson-046-panic
+[lesson-047]: https://github.com/Hardome/learn-golang/tree/lesson-047-recover
