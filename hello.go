@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 )
@@ -15,7 +16,6 @@ func main() {
 	defer os.Remove(dir)
 
 	path := filepath.Join(dir, "hello.txt")
-
 	file, err := os.Create(path)
 	if err != nil {
 		fmt.Println("Ошибка создания файла:", err)
@@ -23,11 +23,20 @@ func main() {
 	}
 	defer os.Remove(path)
 
-	if err := file.Close(); err != nil {
-		fmt.Println("Ошибка закрытия файла:", err)
+	_, writeErr := file.WriteString("Hello Gold!\n")
+	if writeErr == nil {
+		_, writeErr = file.Write([]byte("Hello Bold!\n"))
+	}
+	closeErr := file.Close()
+
+	if writeErr != nil {
+		fmt.Println("Ошибка записи:", writeErr)
 		return
 	}
-	fmt.Println("Создан файл:", filepath.Base(path)) // Создан файл: hello.txt
+	if closeErr != nil {
+		fmt.Println("Ошибка закрытия файла:", closeErr)
+		return
+	}
 
 	file, err = os.Open(path)
 	if err != nil {
@@ -36,5 +45,20 @@ func main() {
 	}
 	defer file.Close()
 
-	fmt.Println("Открыт файл:", filepath.Base(file.Name())) // Открыт файл: hello.txt
+	// Цикл выведет две строки.
+	// Hello Gold!
+	// Hello Bold!
+	buf := make([]byte, 8)
+	for {
+		n, err := file.Read(buf)
+		fmt.Print(string(buf[:n]))
+
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			fmt.Println("Ошибка чтения:", err)
+			return
+		}
+	}
 }
