@@ -1,55 +1,23 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
-	"os"
+	"io"
+	"strings"
 )
 
-func work() {
-	defer fmt.Println("Работа завершена")
-	defer fmt.Println("Отложенный вызов")
-	fmt.Println("Работа выполняется")
-}
-
-func reportCount() {
-	count := 1
-	defer fmt.Println("Аргумент:", count)
-	defer func() {
-		fmt.Println("Замыкание:", count)
-	}()
-	count = 2
-}
-
-func countWithBonus() (count int) {
-	defer func() {
-		count++
-	}()
-	return 2
-}
-
-func printFileName(path string) error {
-	file, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	defer file.Close()
-
-	info, err := file.Stat()
-	if err != nil {
-		return err
-	}
-	fmt.Println(info.Name()) // hello.go
-	return nil
-}
-
 func main() {
-	work() // Работа выполняется → Отложенный вызов → Работа завершена
+	var source io.Reader = strings.NewReader("12345679010")
 
-	reportCount() // Замыкание: 2 → Аргумент: 1
+	var output bytes.Buffer
+	var destination io.Writer = &output
 
-	fmt.Println(countWithBonus()) // 3
+	buf := make([]byte, 16)
+	n, readErr := source.Read(buf)
+	fmt.Println("Прочитано:", n, readErr) // Прочитано: 11 <nil>
 
-	if err := printFileName("hello.go"); err != nil {
-		fmt.Println(err)
-	}
+	written, writeErr := destination.Write(buf[:n])
+	fmt.Println("Записано:", written, writeErr) // Записано: 11 <nil>
+	fmt.Println(output.String())                // 12345679010
 }
