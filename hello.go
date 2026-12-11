@@ -1,23 +1,40 @@
 package main
 
 import (
-	"bytes"
 	"fmt"
-	"io"
-	"strings"
+	"os"
+	"path/filepath"
 )
 
 func main() {
-	var source io.Reader = strings.NewReader("12345679010")
+	dir, err := os.MkdirTemp("", "learn-go-")
+	if err != nil {
+		fmt.Println("Ошибка создания временного каталога:", err)
+		return
+	}
+	defer os.Remove(dir)
 
-	var output bytes.Buffer
-	var destination io.Writer = &output
+	path := filepath.Join(dir, "hello.txt")
 
-	buf := make([]byte, 16)
-	n, readErr := source.Read(buf)
-	fmt.Println("Прочитано:", n, readErr) // Прочитано: 11 <nil>
+	file, err := os.Create(path)
+	if err != nil {
+		fmt.Println("Ошибка создания файла:", err)
+		return
+	}
+	defer os.Remove(path)
 
-	written, writeErr := destination.Write(buf[:n])
-	fmt.Println("Записано:", written, writeErr) // Записано: 11 <nil>
-	fmt.Println(output.String())                // 12345679010
+	if err := file.Close(); err != nil {
+		fmt.Println("Ошибка закрытия файла:", err)
+		return
+	}
+	fmt.Println("Создан файл:", filepath.Base(path)) // Создан файл: hello.txt
+
+	file, err = os.Open(path)
+	if err != nil {
+		fmt.Println("Ошибка открытия файла:", err)
+		return
+	}
+	defer file.Close()
+
+	fmt.Println("Открыт файл:", filepath.Base(file.Name())) // Открыт файл: hello.txt
 }
