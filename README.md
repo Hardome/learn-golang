@@ -36,6 +36,7 @@
 | 021 | [Карты][lesson-021] |
 | 022 | [Пакеты и их импорт][lesson-022] |
 | 023 | [Модули][lesson-023] |
+| 044 | [Идиоматическая обработка ошибок][lesson-044] |
 
 ## Запуск урока
 
@@ -80,3 +81,4 @@ go vet hello.go
 [lesson-021]: https://github.com/Hardome/learn-golang/tree/lesson-021-maps
 [lesson-022]: https://github.com/Hardome/learn-golang/tree/lesson-022-packages-and-imports
 [lesson-023]: https://github.com/Hardome/learn-golang/tree/lesson-023-modules
+[lesson-044]: https://github.com/Hardome/learn-golang/tree/lesson-044-error-handling
