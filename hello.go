@@ -1,16 +1,22 @@
 package main
 
 import (
+	"errors"
 	"fmt"
-	"os"
 )
+
+type parameterError struct{}
+
+func (parameterError) Error() string {
+	return "аргумент должен быть неотрицательным"
+}
 
 func factorial(n int) (uint64, error) {
 	if n < 0 {
-		return 0, fmt.Errorf("факториал не определён для %d", n)
+		return 0, parameterError{}
 	}
 	if n > 20 {
-		return 0, fmt.Errorf("факториал %d не помещается в uint64", n)
+		return 0, errors.New("факториал не помещается в uint64")
 	}
 
 	result := uint64(1)
@@ -21,21 +27,30 @@ func factorial(n int) (uint64, error) {
 }
 
 func main() {
-	// произошла ошибка при открытии файла: open ./content.txt: The system cannot find the file specified.
-	file, err := os.Open("./content.txt")
-	if err != nil {
-		fmt.Printf("произошла ошибка при открытии файла: %v\n", err)
-	} else {
-		fmt.Printf("%s: файл открыт\n", file.Name())
-		if err := file.Close(); err != nil {
-			fmt.Printf("ошибка при закрытии файла: %v\n", err)
-		}
-	}
+	invalid := parameterError{}
+	fmt.Println(invalid.Error()) // аргумент должен быть неотрицательным
+	fmt.Println(invalid)         // аргумент должен быть неотрицательным
 
 	result, err := factorial(5)
-	if err != nil {
-		fmt.Println(err)
-	} else {
-		fmt.Println(result) // 120
-	}
+	fmt.Println(result, err) // 120 <nil>
+
+	_, err = factorial(-5)
+	fmt.Println(err)        // аргумент должен быть неотрицательным
+	fmt.Printf("%T\n", err) // main.parameterError
+
+	_, err = factorial(21)
+	fmt.Println(err) // факториал не помещается в uint64
+
+	first := errors.New("нет данных")
+	second := errors.New("нет данных")
+	fmt.Println(first.Error() == second.Error()) // true
+	fmt.Println(first == second)                 // false
+
+	var emptyErr error
+	fmt.Println(emptyErr == nil) // true
+
+	var paramErr *parameterError
+	err = paramErr
+	fmt.Println(paramErr == nil) // true
+	fmt.Println(err == nil)      // false
 }
