@@ -41,6 +41,9 @@
 | 046 | [Встроенная функция `panic`][lesson-046] |
 | 047 | [Восстановление после паники с помощью `recover`][lesson-047] |
 | 048 | [Оператор `defer` и отложенное выполнение функций][lesson-048] |
+| 049 | [Операции ввода-вывода. Reader и Writer][lesson-049] |
+| 050 | [Создание и открытие файлов][lesson-050] |
+| 051 | [Чтение и запись файлов][lesson-051] |
 
 ## Запуск урока
 
@@ -90,3 +93,6 @@ go vet hello.go
 [lesson-046]: https://github.com/Hardome/learn-golang/tree/lesson-046-panic
 [lesson-047]: https://github.com/Hardome/learn-golang/tree/lesson-047-recover
 [lesson-048]: https://github.com/Hardome/learn-golang/tree/lesson-048-defer
+[lesson-049]: https://github.com/Hardome/learn-golang/tree/lesson-049-reader-and-writer
+[lesson-050]: https://github.com/Hardome/learn-golang/tree/lesson-050-creating-and-opening-files
+[lesson-051]: https://github.com/Hardome/learn-golang/tree/lesson-051-reading-and-writing-files
