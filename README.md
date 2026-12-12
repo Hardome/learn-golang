@@ -1,114 +1,100 @@
-# JSON и `encoding/json`
+# Тестирование в Go
 
-Пакет `encoding/json` умеет читать JSON в структуры Go и записывать структуры обратно в JSON.
-Пусть в файле `config.json` лежат настройки.
+Тест вызывает обычную функцию Go с известным входом и проверяет результат. В этом уроке проверим
+`readConfig` из [урока о JSON][lesson-057]. Для ввода `{"name":"demo","workers":4}` она должна вернуть
+настройки `demo` с четырьмя обработчиками. Некорректный ввод должен вызвать ошибку.
 
-```json
-{"name":"demo","workers":4}
-```
+## Первый тест
 
-Опишем эти данные структурой. Теги связывают поля Go с ключами JSON. Например, `json:"name"`
-связывает поле `Name` с ключом `"name"`. Пакет работает с экспортируемыми полями, поэтому
-имена полей начинаются с заглавной буквы.
+Тесты пишут в файлах с суффиксом `_test.go`. Команда `go test` находит функции вида
+`func TestSomething(t *testing.T)` и запускает их. Обычная сборка и `go run` используют код программы,
+а тестовые файлы подключаются при запуске тестов.
 
-```go
-type config struct {
-	Name    string `json:"name"`
-	Workers int    `json:"workers"`
-	Verbose bool   `json:"verbose,omitempty"`
-}
-```
-
-## Как прочитать JSON из файла
-
-Откройте файл и передайте его в `json.NewDecoder`. Вызов **`Decode(&cfg)`** читает JSON из файла
-и заполняет поля `cfg`.
+В [hello_test.go](hello_test.go) указан тот же `package main`, что и в [hello.go](hello.go).
+Поэтому тест может вызвать `readConfig`, хотя имя функции начинается со строчной буквы.
+`strings.NewReader` передаёт JSON из памяти. Для этой проверки достаточно строки.
 
 ```go
-file, err := os.Open("config.json")
-if err != nil {
-	return err
-}
-defer file.Close()
+func TestReadConfig(t *testing.T) {
+	got, err := readConfig(strings.NewReader(`{"name":"demo","workers":4}`))
+	if err != nil {
+		t.Fatalf("readConfig() вернула ошибку: %v", err)
+	}
 
-var cfg config
-if err := json.NewDecoder(file).Decode(&cfg); err != nil {
-	return err
+	want := config{Name: "demo", Workers: 4}
+	if got != want {
+		t.Errorf("readConfig() = %+v, ожидалось %+v", got, want)
+	}
 }
-fmt.Println(cfg.Name, cfg.Workers, cfg.Verbose) // demo 4 false
 ```
 
-В файле нет ключа `"verbose"`, поэтому в новой структуре поле `Verbose` сохраняет нулевое
-значение `false`. Если вместо числа `4` указать строку `"4"`, `Decode` вернёт ошибку.
-Поле `Workers` имеет тип `int`.
+`got` — полученный результат, `want` — ожидаемый. Здесь можно сравнить структуры целиком через `!=`,
+поскольку все их поля сравнимы. При несовпадении сообщение покажет оба значения.
 
-## Как записать JSON в файл
+- `t.Fatalf` помечает тест как неуспешный и останавливает его. При ошибке чтения проверять настройки уже бессмысленно.
+- `t.Errorf` помечает тест как неуспешный и продолжает выполнение. Это удобно, когда дальше есть независимые проверки.
 
-Для записи передайте открытый файл в `json.NewEncoder` и вызовите `Encode(cfg)`. Этот вызов
-запишет один JSON-объект и добавит перевод строки.
+## Как запустить тесты
+
+В этом уроке исходный файл и тестовый файл передаются явно.
+
+```sh
+go test hello.go hello_test.go
+```
+
+Строка, начинающаяся с `ok`, означает, что все тесты прошли. Добавьте `-v`, чтобы увидеть имена тестов
+и результаты отдельных запусков. В проекте с `go.mod` команда `go test ./...` из корня запускает
+тесты пакетов модуля.
+
+## Несколько случаев в одном тесте
+
+Для всех некорректных входов действие одно: вызвать `readConfig` и проверить, что она вернула ошибку.
+Различается только вход. Удобно записать такие случаи в срез структур. У каждого случая есть имя,
+которое `t.Run` показывает в отчёте.
 
 ```go
-file, err := os.Create("config.json")
-if err != nil {
-	return err
-}
+func TestReadConfigErrors(t *testing.T) {
+	cases := []struct {
+		name  string
+		input string
+	}{
+		{name: "empty_input", input: ""},
+		{name: "invalid_workers", input: `{"name":"demo","workers":"4"}`},
+		{name: "unknown_field", input: `{"name":"demo","workers":4,"workres":4}`},
+		{name: "missing_workers", input: `{"name":"demo"}`},
+		{name: "extra_object", input: `{"name":"demo","workers":4} {}`},
+	}
 
-writeErr := json.NewEncoder(file).Encode(config{Name: "demo", Workers: 4})
-closeErr := file.Close()
-if writeErr != nil {
-	return writeErr
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := readConfig(strings.NewReader(tc.input))
+			if err == nil {
+				t.Fatalf("readConfig(%q): ожидалась ошибка", tc.input)
+			}
+		})
+	}
 }
-if closeErr != nil {
-	return closeErr
-}
-// В файле: {"name":"demo","workers":4}\n
 ```
 
-Ключа `"verbose"` нет в выводе, потому что опция `omitempty` пропускает поле со значением `false`.
-Уберите `,omitempty` из тега, если хотите записывать `"verbose":false` явно.
+Например, в `unknown_field` оба обязательных поля заполнены правильно, а `workres` — единственная
+проблема. Так случай проверяет именно обработку неизвестного ключа. Если подтест вызовет `t.Fatalf`,
+остановится этот подтест, а следующие случаи всё равно запустятся.
 
-## Если JSON уже в памяти
+Чтобы при разборе ошибки запустить один случай, укажите имя теста и подтеста через `-run`.
 
-`json.Marshal(cfg)` возвращает JSON как `[]byte`, а `json.Unmarshal(data, &cfg)` читает JSON
-из среза байтов в структуру.
-
-```go
-data, err := json.Marshal(config{Name: "demo", Workers: 4})
-if err != nil {
-	return err
-}
-fmt.Println(string(data)) // {"name":"demo","workers":4}
-
-var cfg config
-if err := json.Unmarshal(data, &cfg); err != nil {
-	return err
-}
-fmt.Println(cfg.Name, cfg.Workers) // demo 4
+```sh
+go test -v -run '^TestReadConfigErrors$/^invalid_workers$' hello.go hello_test.go
 ```
 
-## Зачем в примере нужна `readConfig`
-
-В [hello.go](hello.go) функция `run` открывает файл, а `readConfig` читает его через `Decode(&cfg)`.
-У `readConfig` есть ещё три проверки, которые нужны именно этому файлу настроек.
-
-- `DisallowUnknownFields` ловит опечатки в ключах. Например, `"workres"` по умолчанию был бы проигнорирован.
-- После `Decode` вызов `Token` проверяет конец файла. Если за первым объектом есть ещё один, функция вернёт ошибку.
-- Код проверяет значения полей. Например, без ключа `"workers"` поле останется равным нулю,
-  а программе нужно число больше нуля.
-
-Запустите `go run hello.go`. Программа создаст временный файл сама.
-
-```text
-JSON в памяти: {"name":"demo","workers":4}
-Из JSON в памяти: demo 4 false
-Из файла: demo 4 false
-```
+В отчёте появится `TestReadConfigErrors/invalid_workers`. Флаг `-run` принимает регулярное выражение.
+Символы `^` и `$` ограничивают совпадение полным именем.
 
 ## Источники
 
-- [`json.Marshal` и теги структуры](https://pkg.go.dev/encoding/json#Marshal)
-- [`json.Unmarshal` и преобразование типов](https://pkg.go.dev/encoding/json#Unmarshal)
-- [`Encoder.Encode`](https://pkg.go.dev/encoding/json#Encoder.Encode) и
-  [`Decoder.Decode`](https://pkg.go.dev/encoding/json#Decoder.Decode)
-- [`Decoder.DisallowUnknownFields`](https://pkg.go.dev/encoding/json#Decoder.DisallowUnknownFields) и
-  [`Decoder.Token`](https://pkg.go.dev/encoding/json#Decoder.Token)
+- [Пакет `testing` и соглашения об именах тестов](https://pkg.go.dev/testing#hdr-Overview)
+- [`testing.T.Fatalf`](https://pkg.go.dev/testing#T.Fatalf), [`Errorf`](https://pkg.go.dev/testing#T.Errorf)
+  и [`Run`](https://pkg.go.dev/testing#T.Run)
+- [Команда `go test`](https://pkg.go.dev/cmd/go#hdr-Test_packages)
+- [Табличные тесты в Go Wiki](https://go.dev/wiki/TableDrivenTests)
+
+[lesson-057]: https://github.com/Hardome/learn-golang/tree/lesson-057-json
