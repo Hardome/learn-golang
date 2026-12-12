@@ -44,6 +44,11 @@
 | 049 | [Операции ввода-вывода. Reader и Writer][lesson-049] |
 | 050 | [Создание и открытие файлов][lesson-050] |
 | 051 | [Чтение и запись файлов][lesson-051] |
+| 052 | [Стандартные потоки ввода-вывода и `io.Copy`][lesson-052] |
+| 053 | [Вывод и запись в поток][lesson-053] |
+| 054 | [Форматируемый ввод][lesson-054] |
+| 055 | [Чтение с консоли][lesson-055] |
+| 056 | [Буферизированный ввод-вывод][lesson-056] |
 
 ## Запуск урока
 
@@ -96,3 +101,8 @@ go vet hello.go
 [lesson-049]: https://github.com/Hardome/learn-golang/tree/lesson-049-reader-and-writer
 [lesson-050]: https://github.com/Hardome/learn-golang/tree/lesson-050-creating-and-opening-files
 [lesson-051]: https://github.com/Hardome/learn-golang/tree/lesson-051-reading-and-writing-files
+[lesson-052]: https://github.com/Hardome/learn-golang/tree/lesson-052-standard-streams-and-io-copy
+[lesson-053]: https://github.com/Hardome/learn-golang/tree/lesson-053-writing-to-streams
+[lesson-054]: https://github.com/Hardome/learn-golang/tree/lesson-054-formatted-input
+[lesson-055]: https://github.com/Hardome/learn-golang/tree/lesson-055-console-input
+[lesson-056]: https://github.com/Hardome/learn-golang/tree/lesson-056-buffered-io
