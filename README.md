@@ -1,182 +1,164 @@
-# Буферизированный ввод-вывод
+# JSON и `encoding/json`
 
-Буфер — временная область памяти для байтов, которые ещё предстоит отдать вызывающему коду или передать
-получателю. В Go пакет `bufio` добавляет такой буфер к существующему потоку. **`bufio.Reader`**
-читает из источника порциями и отдаёт нужные байты вызывающему коду. **`bufio.Writer`** накапливает
-небольшие записи и передаёт их получателю вместе.
+JSON — текстовый формат для хранения и передачи данных. Пакет Go `encoding/json` преобразует значения Go
+в JSON и читает JSON в переменные. Например, структуру с именем и числом обработчиков можно сохранить
+как объект `{"name":"demo","workers":4}`, а затем прочитать из файла обратно в структуру.
 
-```text
-Чтение   источник → буфер Reader → программа
-Запись   программа → буфер Writer → получатель
-```
+## Как поля структуры становятся ключами JSON
 
-Это полезно при множестве мелких операций, например при чтении файла по одному байту или записи строк.
-Один вызов к исходному потоку может обслужить несколько таких операций. `bufio.Reader` реализует `io.Reader`,
-а `bufio.Writer` — `io.Writer`, поэтому обе обёртки подходят для функций, принимающих эти интерфейсы.
-[Урок об `io.Reader` и `io.Writer`][lesson-049]
-
-## Запись через `bufio.Writer`
-
-`bufio.NewWriter(dst)` принимает `io.Writer`, например открытый для записи файл или `os.Stdout`,
-и возвращает `*bufio.Writer`. Чтобы задать минимальную ёмкость буфера в байтах, используют
-`bufio.NewWriterSize(dst, size)`.
-
-| Метод | Что принимает | Что возвращает |
-| --- | --- | --- |
-| `Write(p)` | Срез байтов | Число принятых байтов и ошибку |
-| `WriteByte(c)` | Один байт | Ошибку |
-| `WriteRune(r)` | Руну, которую кодирует в UTF-8 | Число принятых байтов и ошибку |
-| `WriteString(s)` | Строку | Число принятых байтов и ошибку |
-
-Успешная запись означает, что `bufio.Writer` принял данные. Когда для новой порции не хватает места,
-он может передать накопленные байты получателю уже во время записи. В текущей реализации большой срез
-при пустом буфере может передаваться напрямую. **Чтобы передать все оставшиеся байты, вызовите
-`Flush()` и проверьте ошибку.** Ошибка получателя может впервые появиться в `Flush`, когда ранее
-принятые байты фактически отправляются. После ошибки записи в получатель `Writer` запоминает её
-и возвращает при последующих записях и вызовах `Flush`, пока буфер не переинициализирован.
-
-### Что меняется после `Flush`
-
-Используем `bytes.Buffer` как получателя, чтобы сразу проверить, какие байты до него дошли.
-`Buffered()` показывает число байтов, которые ещё хранятся внутри `bufio.Writer`.
+При кодировании структуры пакет берёт **экспортируемые поля**, имена которых начинаются с заглавной
+буквы. По умолчанию имя поля становится ключом JSON без изменений. Тег поля `json:"name"` задаёт
+другое имя ключа при записи и чтении.
 
 ```go
-var destination bytes.Buffer
-writer := bufio.NewWriterSize(&destination, 8)
+type config struct {
+	Name    string `json:"name"`
+	Workers int    `json:"workers"`
+	Verbose bool   `json:"verbose,omitempty"`
+}
+```
 
-if _, err := writer.WriteString("Go"); err != nil {
+Тип `config` можно оставить неэкспортируемым. Для `encoding/json` в данном случае важна доступность
+его полей. Например, поле `workers` со строчной буквы пакет пропустил бы, даже если добавить ему тег.
+Для явного исключения экспортируемого поля из JSON используют тег `json:"-"`.
+
+Опция `omitempty` исключает поле **при записи**, если его значение считается пустым. Для `Verbose`
+это `false`: ключ `verbose` отсутствует в результате. Для чисел пустым считается `0`, для строк — `""`,
+для срезов и карт — длина 0. Если потребителю важно получить явное `false` или `0`, оставьте поле
+без `omitempty`.
+
+## JSON в памяти через `Marshal` и `Unmarshal`
+
+`json.Marshal` возвращает JSON как `[]byte`. `json.Unmarshal` читает переданный срез и записывает
+результат по адресу переменной. Обе операции возвращают ошибку.
+
+```go
+original := config{Name: "demo", Workers: 4}
+data, err := json.Marshal(original)
+if err != nil {
 	return err
 }
-fmt.Printf("До Flush: в буфере %d, у получателя %q\n", writer.Buffered(), destination.String())
-// До Flush: в буфере 2, у получателя ""
+fmt.Println(string(data)) // {"name":"demo","workers":4}
 
-if err := writer.Flush(); err != nil {
+var decoded config
+if err := json.Unmarshal(data, &decoded); err != nil {
 	return err
 }
-fmt.Printf("После Flush: в буфере %d, у получателя %q\n", writer.Buffered(), destination.String())
-// После Flush: в буфере 0, у получателя "Go"
+fmt.Println(decoded.Name, decoded.Workers, decoded.Verbose) // demo 4 false
 ```
 
-### Буфер поверх открытого файла
+Тип поля задаёт ожидаемое значение. Например, число `4` подходит для поля `Workers` типа `int`,
+а строка `"4"` приведёт к ошибке типа. К этому моменту другие поля уже могли заполниться, поэтому
+используйте результат только после проверки ошибки. Если вызвать `Unmarshal` с адресом уже заполненной структуры,
+отсутствующие в JSON поля сохранят прежние значения. Поэтому для чтения независимых документов удобно
+создавать новую переменную, как `decoded` выше.
 
-Сначала проверяем результат `os.Create`, затем оборачиваем открытый файл в `bufio.Writer`.
-Успешная последовательность — **запись → `Flush` → `Close`**. Буфер и файл обслуживаются отдельно.
-`Flush` передаёт байты файлу, а `Close` закрывает сам файл. Если важно дождаться записи на устойчивый
-носитель, после успешного `Flush` перед закрытием вызывают `file.Sync()` и проверяют его результат.
+### Отсутствующие поля и нулевые значения
+
+В новой структуре отсутствующее поле имеет нулевое значение. Например, после чтения `{}` поле
+`Workers` равно 0. `encoding/json` не считает поле обязательным только потому, что у него есть тег.
+Ограничения приложения, например `Workers > 0`, проверяются отдельно после чтения.
+
+Если различие между отсутствующим `verbose` и явным `false` важно, можно объявить поле как `*bool`.
+В новой структуре отсутствующий ключ и JSON `null` дадут `nil`, а JSON `false` даст указатель
+на значение `false`.
+
+## Чтение и запись JSON через потоки
+
+Когда данные уже находятся в памяти, удобно пользоваться `Marshal` и `Unmarshal`. Для открытого
+файла или другого потока подходят `json.NewEncoder(dst)` и `json.NewDecoder(src)`. Они принимают
+[`io.Writer` и `io.Reader`][lesson-049] соответственно.
 
 ```go
-func writeRows(path string, rows []string) error {
-	file, err := os.Create(path)
-	if err != nil {
-		return err
+var output bytes.Buffer
+encoder := json.NewEncoder(&output)
+if err := encoder.Encode(config{Name: "demo", Workers: 4}); err != nil {
+	return err
+}
+fmt.Printf("%q\n", output.String()) // "{\"name\":\"demo\",\"workers\":4}\n"
+
+var decoded config
+decoder := json.NewDecoder(&output)
+if err := decoder.Decode(&decoded); err != nil {
+	return err
+}
+fmt.Println(decoded.Name, decoded.Workers) // demo 4
+```
+
+`Encode` добавляет `\n` после JSON-значения. `Decode` читает **одно очередное значение** и может
+заглянуть дальше в исходный поток, сохранив прочитанные байты во внутреннем буфере. Для последовательных
+вызовов используйте тот же декодер. Это тот же принцип, что при работе с [`bufio.Reader`][lesson-056].
+
+### Проверка файла настроек
+
+Файл настроек в примере должен содержать один объект. Опечатку вроде `"workres"` легко пропустить,
+поскольку по умолчанию неизвестные ключи игнорируются. `DisallowUnknownFields` заставляет декодер
+вернуть ошибку для такого ключа. Требования к значениям полей проверяет сама программа.
+
+```go
+func readConfig(src io.Reader) (config, error) {
+	decoder := json.NewDecoder(src)
+	decoder.DisallowUnknownFields()
+
+	var cfg config
+	if err := decoder.Decode(&cfg); err != nil {
+		return config{}, fmt.Errorf("разбор JSON: %w", err)
 	}
 
-	writer := bufio.NewWriter(file)
-	for i, row := range rows {
-		if n, err := writer.WriteString(row); err != nil {
-			file.Close()
-			return fmt.Errorf("запись строки %d для файла %q (принято %d байт): %w", i+1, path, n, err)
-		}
+	switch _, err := decoder.Token(); err {
+	case io.EOF:
+	case nil:
+		return config{}, errors.New("лишние данные после объекта настроек")
+	default:
+		return config{}, fmt.Errorf("данные после объекта настроек: %w", err)
 	}
 
-	flushErr := writer.Flush()
-	closeErr := file.Close()
-	if flushErr != nil {
-		return fmt.Errorf("сброс буфера записи в файл %q: %w", path, flushErr)
+	if strings.TrimSpace(cfg.Name) == "" {
+		return config{}, errors.New("поле name должно содержать имя")
 	}
-	if closeErr != nil {
-		return fmt.Errorf("закрытие файла %q после записи: %w", path, closeErr)
+	if cfg.Workers < 1 {
+		return config{}, errors.New("поле workers должно быть положительным целым числом")
 	}
-	return nil
+	return cfg, nil
 }
 ```
 
-В примере передаём `[]string{"Hello Go!\n", "Welcome to Golang"}`. `WriteString` записывает байты
-строки как есть. Вторая строка намеренно остаётся без `\n`, чтобы проверить чтение конца файла.
+После первого `Decode` вызываем `Token` на том же декодере. Если остались только пробельные символы,
+`Token` вернёт `io.EOF`. Если найден следующий токен, например открывающая скобка второго объекта,
+файл нарушает ожидаемый формат. Некорректный символ после объекта даст ошибку разбора.
 
-## Чтение через `bufio.Reader`
-
-`bufio.NewReader(src)` принимает `io.Reader`, например открытый файл, и возвращает `*bufio.Reader`.
-При чтении обёртка может забрать из источника больше байтов, чем нужно текущему вызову. Оставшиеся
-байты будут доступны при следующем чтении **через ту же обёртку**. Если читать напрямую из исходного
-потока, его позиция уже может быть дальше. По этой же причине в цикле создают один `Reader` до
-первого чтения и используют его повторно.
-
-```go
-source := strings.NewReader("A\nB\n")
-reader := bufio.NewReader(source)
-
-first, err := reader.ReadString('\n')
-fmt.Printf("%q %v\n", first, err)            // "A\n" <nil>
-fmt.Println(reader.Buffered(), source.Len()) // 2 0
-```
-
-Источник уже отдал все четыре байта, хотя программа получила только первую строку. Вторая строка
-занимает два байта и ждёт следующего вызова в буфере `reader`.
-
-| Метод | Результат |
+| Содержимое файла | Результат |
 | --- | --- |
-| `Read(p)` | До `len(p)` байтов в переданном срезе |
-| `ReadByte()` | Один байт |
-| `ReadRune()` | Одна руна UTF-8 и число её байтов |
-| `ReadString(delim)` | Строка до байта-разделителя включительно |
-| `ReadBytes(delim)` | Срез байтов до разделителя включительно |
-| `ReadSlice(delim)` | Срез внутреннего буфера до разделителя включительно, действительный до следующего чтения |
-| `ReadLine()` | Строка без `\n` или `\r\n` либо её фрагмент с `isPrefix == true` |
-
-Если буфер заполнился, а разделитель ещё не встретился, `ReadSlice` возвращает фрагмент и `bufio.ErrBufferFull`.
-`ReadString` и `ReadBytes` собирают фрагменты внутри самого вызова, поэтому строка может быть длиннее
-буфера. Для обычного чтения строк с сохранением их окончаний достаточно `ReadString('\n')`.
-
-### Последняя строка без перевода строки
-
-`ReadString('\n')` возвращает результат вместе с разделителем, если тот встретился. Если конец файла
-наступил раньше, функция возвращает **прочитанные байты вместе с `io.EOF`**. Поэтому сначала обрабатываем
-непустую строку и лишь затем проверяем ошибку. При чтении за концом файла результат будет пустым,
-и выводить его не нужно.
-
-```go
-func printLines(src io.Reader, dst io.Writer) error {
-	reader := bufio.NewReader(src)
-	for {
-		line, err := reader.ReadString('\n')
-		if len(line) > 0 {
-			if _, writeErr := fmt.Fprintf(dst, "%q\n", line); writeErr != nil {
-				return fmt.Errorf("вывод прочитанной строки: %w", writeErr)
-			}
-		}
-		if err == io.EOF {
-			return nil
-		}
-		if err != nil {
-			return fmt.Errorf("чтение строки: %w", err)
-		}
-	}
-}
-```
-
-В файле из примера первый вызов возвращает `"Hello Go!\n", nil`, второй — `"Welcome to Golang", io.EOF`.
-Выход из цикла сразу при `io.EOF` пропустил бы вторую строку. Вызов с `%q` делает завершающий `\n`
-видимым в выводе.
+| `{"name":"demo","workers":4}` | Настройки прочитаны, `Verbose == false` |
+| `{"name":"demo","workers":"4"}` | Строка не подходит для поля типа `int` |
+| `{"name":"demo","workres":4}` | Неизвестный ключ `workres` |
+| `{"name":"demo"}` | Проверка поля `workers` отклоняет нулевое значение |
+| `{"name":"demo","workers":4} {}` | После настроек найден второй объект |
 
 ## Запуск примера
 
-[hello.go](hello.go) показывает состояние буфера до и после `Flush`, затем записывает две строки
-во временный файл, закрывает его и открывает для чтения. Команда `go run hello.go` выводит следующее.
+[hello.go](hello.go) преобразует настройки в JSON и обратно в памяти. Затем программа записывает тот же
+объект во временный файл через `Encoder` и читает его через `Decoder`.
+
+```sh
+go run hello.go
+```
 
 ```text
-До Flush: в буфере 2, у получателя ""
-После Flush: в буфере 0, у получателя "Go"
-"Hello Go!\n"
-"Welcome to Golang"
+JSON в памяти: {"name":"demo","workers":4}
+Из JSON в памяти: demo 4 false
+Из файла: demo 4 false
 ```
 
 ## Источники
 
-- [`bufio.Writer`](https://pkg.go.dev/bufio#Writer) и [`(*Writer).Flush`](https://pkg.go.dev/bufio#Writer.Flush)
-- [Реализация записи большого среза в `(*Writer).Write`](https://go.dev/src/bufio/bufio.go#L673)
-- [`bufio.Reader`](https://pkg.go.dev/bufio#Reader) и [`ReadString`](https://pkg.go.dev/bufio#Reader.ReadString)
-- [`ReadSlice`](https://pkg.go.dev/bufio#Reader.ReadSlice) и [`ReadLine`](https://pkg.go.dev/bufio#Reader.ReadLine)
-- [`(*os.File).Sync`](https://pkg.go.dev/os#File.Sync)
+- [`json.Marshal` и правила тегов](https://pkg.go.dev/encoding/json#Marshal)
+- [`json.Unmarshal` и правила преобразования типов](https://pkg.go.dev/encoding/json#Unmarshal)
+- [`Encoder.Encode`](https://pkg.go.dev/encoding/json#Encoder.Encode)
+- [`NewDecoder` и буферизация ввода](https://pkg.go.dev/encoding/json#NewDecoder)
+- [`Decoder.Decode`](https://pkg.go.dev/encoding/json#Decoder.Decode) и
+  [`Decoder.Token`](https://pkg.go.dev/encoding/json#Decoder.Token)
+- [`Decoder.DisallowUnknownFields`](https://pkg.go.dev/encoding/json#Decoder.DisallowUnknownFields)
 
 [lesson-049]: https://github.com/Hardome/learn-golang/tree/lesson-049-reader-and-writer
+[lesson-056]: https://github.com/Hardome/learn-golang/tree/lesson-056-buffered-io

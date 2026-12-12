@@ -1,13 +1,20 @@
 package main
 
 import (
-	"bufio"
-	"bytes"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 )
+
+type config struct {
+	Name    string `json:"name"`
+	Workers int    `json:"workers"`
+	Verbose bool   `json:"verbose,omitempty"`
+}
 
 func main() {
 	if err := run(); err != nil {
@@ -17,7 +24,8 @@ func main() {
 }
 
 func run() error {
-	if err := showFlush(); err != nil {
+	original := config{Name: "demo", Workers: 4}
+	if err := showInMemory(original); err != nil {
 		return err
 	}
 
@@ -27,9 +35,9 @@ func run() error {
 	}
 	defer os.Remove(dir)
 
-	path := filepath.Join(dir, "some.dat")
+	path := filepath.Join(dir, "config.json")
 	defer os.Remove(path)
-	if err := writeRows(path, []string{"Hello Go!\n", "Welcome to Golang"}); err != nil {
+	if err := saveConfig(path, original); err != nil {
 		return err
 	}
 
@@ -39,52 +47,42 @@ func run() error {
 	}
 	defer file.Close()
 
-	// "Hello Go!\n"
-	// "Welcome to Golang"
-	if err := printLines(file, os.Stdout); err != nil {
-		return fmt.Errorf("файл %q: %w", path, err)
+	decoded, err := readConfig(file)
+	if err != nil {
+		return fmt.Errorf("чтение настроек из %q: %w", path, err)
 	}
-	return nil
-}
-
-func showFlush() error {
-	var destination bytes.Buffer
-	writer := bufio.NewWriterSize(&destination, 8)
-
-	if _, err := writer.WriteString("Go"); err != nil {
-		return err
-	}
-	// До Flush: в буфере 2, у получателя ""
-	if _, err := fmt.Printf("До Flush: в буфере %d, у получателя %q\n", writer.Buffered(), destination.String()); err != nil {
-		return err
-	}
-
-	if err := writer.Flush(); err != nil {
-		return err
-	}
-	// После Flush: в буфере 0, у получателя "Go"
-	_, err := fmt.Printf("После Flush: в буфере %d, у получателя %q\n", writer.Buffered(), destination.String())
+	_, err = fmt.Println("Из файла:", decoded.Name, decoded.Workers, decoded.Verbose) // Из файла: demo 4 false
 	return err
 }
 
-func writeRows(path string, rows []string) error {
+func showInMemory(original config) error {
+	data, err := json.Marshal(original)
+	if err != nil {
+		return fmt.Errorf("кодирование настроек в JSON: %w", err)
+	}
+	if _, err := fmt.Printf("JSON в памяти: %s\n", data); err != nil { // JSON в памяти: {"name":"demo","workers":4}
+		return err
+	}
+
+	var decoded config
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return fmt.Errorf("чтение настроек из JSON в памяти: %w", err)
+	}
+	// Из JSON в памяти: demo 4 false
+	_, err = fmt.Println("Из JSON в памяти:", decoded.Name, decoded.Workers, decoded.Verbose)
+	return err
+}
+
+func saveConfig(path string, cfg config) error {
 	file, err := os.Create(path)
 	if err != nil {
 		return err
 	}
 
-	writer := bufio.NewWriter(file)
-	for i, row := range rows {
-		if n, err := writer.WriteString(row); err != nil {
-			file.Close()
-			return fmt.Errorf("запись строки %d для файла %q (принято %d байт): %w", i+1, path, n, err)
-		}
-	}
-
-	flushErr := writer.Flush()
+	encodeErr := json.NewEncoder(file).Encode(cfg)
 	closeErr := file.Close()
-	if flushErr != nil {
-		return fmt.Errorf("сброс буфера записи в файл %q: %w", path, flushErr)
+	if encodeErr != nil {
+		return fmt.Errorf("запись настроек в %q: %w", path, encodeErr)
 	}
 	if closeErr != nil {
 		return fmt.Errorf("закрытие файла %q после записи: %w", path, closeErr)
@@ -92,20 +90,28 @@ func writeRows(path string, rows []string) error {
 	return nil
 }
 
-func printLines(src io.Reader, dst io.Writer) error {
-	reader := bufio.NewReader(src)
-	for {
-		line, err := reader.ReadString('\n')
-		if len(line) > 0 {
-			if _, writeErr := fmt.Fprintf(dst, "%q\n", line); writeErr != nil {
-				return fmt.Errorf("вывод прочитанной строки: %w", writeErr)
-			}
-		}
-		if err == io.EOF {
-			return nil
-		}
-		if err != nil {
-			return fmt.Errorf("чтение строки: %w", err)
-		}
+func readConfig(src io.Reader) (config, error) {
+	decoder := json.NewDecoder(src)
+	decoder.DisallowUnknownFields()
+
+	var cfg config
+	if err := decoder.Decode(&cfg); err != nil {
+		return config{}, fmt.Errorf("разбор JSON: %w", err)
 	}
+
+	switch _, err := decoder.Token(); err {
+	case io.EOF:
+	case nil:
+		return config{}, errors.New("лишние данные после объекта настроек")
+	default:
+		return config{}, fmt.Errorf("данные после объекта настроек: %w", err)
+	}
+
+	if strings.TrimSpace(cfg.Name) == "" {
+		return config{}, errors.New("поле name должно содержать имя")
+	}
+	if cfg.Workers < 1 {
+		return config{}, errors.New("поле workers должно быть положительным целым числом")
+	}
+	return cfg, nil
 }
