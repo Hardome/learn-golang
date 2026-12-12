@@ -1,85 +1,92 @@
 package main
 
 import (
-	"flag"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 )
 
-func main() {
-	fromStdin := flag.Bool("stdin", false, "копировать стандартный ввод в стандартный вывод")
-	flag.Parse()
+type person struct {
+	name   string
+	age    int
+	weight float64
+}
 
-	if err := run(*fromStdin); err != nil {
+func main() {
+	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run(fromStdin bool) error {
-	if fromStdin {
-		if _, err := io.Copy(os.Stdout, os.Stdin); err != nil {
-			return fmt.Errorf("копирование стандартного ввода: %w", err)
-		}
-		return nil
-	}
-
+func run() error {
 	dir, err := os.MkdirTemp("", "learn-go-")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(dir)
 
-	path := filepath.Join(dir, "hello.txt")
+	path := filepath.Join(dir, "report.txt")
 	defer os.Remove(path)
-	if err := os.WriteFile(path, []byte("Привет!\n"), 0o600); err != nil {
-		return err
-	}
-	if err := copyFile(path); err != nil { // Привет!
+
+	tom := person{name: "Tom", age: 24, weight: 68.5}
+	if err := createReport(path, tom); err != nil {
 		return err
 	}
 
-	source := &phoneReader{phone: "+1(234)567 90-10"}
-	written, err := io.Copy(os.Stdout, source) // 12345679010 без перевода строки
+	report, err := os.ReadFile(path)
 	if err != nil {
-		return fmt.Errorf("копирование цифр после %d байт: %w", written, err)
+		return err
 	}
-	_, err = fmt.Fprintln(os.Stdout)
-	return err
+	// Сегодня хорошая погода
+	// |Tom       |24        |68.500    |
+	if _, err := fmt.Printf("%s", report); err != nil {
+		return fmt.Errorf("вывод отчёта в stdout: %w", err)
+	}
+
+	return printToStdout()
 }
 
-func copyFile(path string) error {
-	file, err := os.Open(path)
+func createReport(path string, tom person) error {
+	file, err := os.Create(path)
 	if err != nil {
 		return err
 	}
-	defer file.Close()
 
-	written, err := io.Copy(os.Stdout, file) // 14, nil для файла из примера
-	if err != nil {
-		return fmt.Errorf("не удалось скопировать %q в stdout (записано %d байт): %w", path, written, err)
+	writeErr := writeReport(file, tom)
+	closeErr := file.Close()
+	if writeErr != nil {
+		return fmt.Errorf("запись отчёта в %q: %w", path, writeErr)
+	}
+	if closeErr != nil {
+		return fmt.Errorf("закрытие отчёта %q: %w", path, closeErr)
 	}
 	return nil
 }
 
-type phoneReader struct {
-	phone  string
-	offset int
+func writeReport(dst io.Writer, tom person) error {
+	if n, err := fmt.Fprint(dst, "Сегодня "); err != nil {
+		return fmt.Errorf("запись начала прогноза (записано %d байт): %w", n, err)
+	}
+	if n, err := fmt.Fprintln(dst, "хорошая", "погода"); err != nil {
+		return fmt.Errorf("запись конца прогноза (записано %d байт): %w", n, err)
+	}
+	if n, err := fmt.Fprintf(dst, "|%-10s|%-10d|%-10.3f|\n", tom.name, tom.age, tom.weight); err != nil {
+		return fmt.Errorf("запись строки о %q (записано %d байт): %w", tom.name, n, err)
+	}
+	return nil
 }
 
-func (r *phoneReader) Read(p []byte) (n int, err error) {
-	for n < len(p) && r.offset < len(r.phone) {
-		ch := r.phone[r.offset]
-		r.offset++
-		if ch >= '0' && ch <= '9' {
-			p[n] = ch
-			n++
-		}
+func printToStdout() error {
+	if _, err := fmt.Fprintln(os.Stdout, "Hello cold!"); err != nil { // Hello cold!
+		return fmt.Errorf("запись приветствия в stdout: %w", err)
 	}
-	if r.offset == len(r.phone) {
-		return n, io.EOF
+	if _, err := fmt.Print("Hello "); err != nil {
+		return fmt.Errorf("запись начала приветствия в stdout: %w", err)
 	}
-	return n, nil
+	if _, err := fmt.Println("cold!"); err != nil { // Завершает строку Hello cold!
+		return fmt.Errorf("запись конца приветствия в stdout: %w", err)
+	}
+	return nil
 }
