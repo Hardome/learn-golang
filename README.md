@@ -51,12 +51,12 @@
 | 056 | [Буферизированный ввод-вывод][lesson-056] |
 | 057 | [JSON и `encoding/json`][lesson-057] |
 | 058 | [Тестирование в Go][lesson-058] |
+| 059 | [Дженерики][lesson-059] |
 
 ### Запланированные уроки
 
 | № | Урок |
 | --- | --- |
-| 059 | Дженерики |
 | 060 | Отмена работы через `context.Context` |
 
 В [уроке 045][lesson-045] запланирован разбор оборачивания ошибок через `%w` и их проверки
@@ -120,3 +120,4 @@ go vet hello.go
 [lesson-056]: https://github.com/Hardome/learn-golang/tree/lesson-056-buffered-io
 [lesson-057]: https://github.com/Hardome/learn-golang/tree/lesson-057-json
 [lesson-058]: https://github.com/Hardome/learn-golang/tree/lesson-058-testing
+[lesson-059]: https://github.com/Hardome/learn-golang/tree/lesson-059-generics
