@@ -50,12 +50,12 @@
 | 055 | [Чтение с консоли][lesson-055] |
 | 056 | [Буферизированный ввод-вывод][lesson-056] |
 | 057 | [JSON и `encoding/json`][lesson-057] |
+| 058 | [Тестирование в Go][lesson-058] |
 
 ### Запланированные уроки
 
 | № | Урок |
 | --- | --- |
-| 058 | Тестирование в Go |
 | 059 | Дженерики |
 | 060 | Отмена работы через `context.Context` |
 
@@ -119,3 +119,4 @@ go vet hello.go
 [lesson-055]: https://github.com/Hardome/learn-golang/tree/lesson-055-console-input
 [lesson-056]: https://github.com/Hardome/learn-golang/tree/lesson-056-buffered-io
 [lesson-057]: https://github.com/Hardome/learn-golang/tree/lesson-057-json
+[lesson-058]: https://github.com/Hardome/learn-golang/tree/lesson-058-testing
