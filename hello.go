@@ -18,6 +18,8 @@ func main() {
 	fmt.Println(contains([]int{1, 2, 3}, 2))                      // true
 	fmt.Println(contains[string]([]string{"Go", "Rust"}, "Java")) // false
 
+	fmt.Println(first([]string{"Go", "Rust"})) // Go
+
 	total := sum([]count{2, 3})
 	fmt.Printf("%v (%T)\n", total, total) // 5 (main.count)
 
@@ -38,6 +40,10 @@ func contains[T comparable](items []T, target T) bool {
 		}
 	}
 	return false
+}
+
+func first[T any](items []T) T {
+	return items[0] // Для пустого среза этот индекс вызовет панику.
 }
 
 func sum[T ~int | ~int64](values []T) T {
