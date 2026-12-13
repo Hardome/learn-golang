@@ -1,55 +1,130 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
-	"slices"
+	"time"
 )
 
-type count int
-
-type nameList []string
-
-type pair[T any] struct {
-	first  T
-	second T
-}
-
 func main() {
-	fmt.Println(contains([]int{1, 2, 3}, 2))                      // true
-	fmt.Println(contains[string]([]string{"Go", "Rust"}, "Java")) // false
-
-	fmt.Println(first([]string{"Go", "Rust"})) // Go
-
-	total := sum([]count{2, 3})
-	fmt.Printf("%v (%T)\n", total, total) // 5 (main.count)
-
-	names := nameList{"Tom", "Bob"}
-	fmt.Println(slices.Contains(names, "Bob")) // true
-
-	cloned := slices.Clone(names)
-	fmt.Printf("%T %v\n", cloned, cloned) // main.nameList [Tom Bob]
-
-	fmt.Println(pair[int]{first: 1, second: 2})            // {1 2}
-	fmt.Println(pair[string]{first: "Go", second: "Rust"}) // {Go Rust}
+	root := context.Background()
+	showPropagation(root)
+	showResult(root)
+	showCancellation(root)
+	showTimeout(root)
+	showDeadline(root)
+	showValues(root)
+	showCause(root)
 }
 
-func contains[T comparable](items []T, target T) bool {
-	for _, item := range items {
-		if item == target {
-			return true
+func showResult(ctx context.Context) {
+	results := make(chan string, 1)
+	results <- "готово"
+	value, err := waitResult(ctx, results)
+	fmt.Println(value, err) // готово <nil>
+}
+
+func waitResult(ctx context.Context, results <-chan string) (string, error) {
+	select {
+	case <-ctx.Done():
+		return "", ctx.Err()
+	case result, ok := <-results:
+		if !ok {
+			return "", errors.New("канал закрыт без результата")
 		}
+		return result, nil
 	}
-	return false
 }
 
-func first[T any](items []T) T {
-	return items[0] // Для пустого среза этот индекс вызовет панику.
+func showCancellation(parent context.Context) {
+	ctx, cancel := context.WithCancel(parent)
+	defer cancel()
+
+	results := make(chan string)
+	finished := make(chan error, 1)
+	go func() {
+		_, err := waitResult(ctx, results)
+		finished <- err
+	}()
+
+	cancel()
+	fmt.Println(<-finished) // context canceled
 }
 
-func sum[T ~int | ~int64](values []T) T {
-	var total T
-	for _, value := range values {
-		total += value
-	}
-	return total
+func showTimeout(parent context.Context) {
+	ctx, cancel := context.WithTimeout(parent, 20*time.Millisecond)
+	defer cancel()
+
+	results := make(chan string)
+	_, err := waitResult(ctx, results)
+	fmt.Println(err)                                      // context deadline exceeded
+	fmt.Println(errors.Is(err, context.DeadlineExceeded)) // true
+}
+
+func showPropagation(root context.Context) {
+	parent, cancelParent := context.WithCancel(root)
+	defer cancelParent()
+
+	first, cancelFirst := context.WithCancel(parent)
+	defer cancelFirst()
+	second, cancelSecond := context.WithCancel(parent)
+	defer cancelSecond()
+
+	cancelFirst()
+	<-first.Done()
+	fmt.Println(first.Err(), parent.Err(), second.Err()) // context canceled <nil> <nil>
+
+	cancelParent()
+	<-second.Done()
+	fmt.Println(parent.Err(), second.Err()) // context canceled context canceled
+}
+
+func showDeadline(parent context.Context) {
+	deadline := time.Now().Add(-time.Second)
+	ctx, cancel := context.WithDeadline(parent, deadline)
+	defer cancel()
+
+	actual, ok := ctx.Deadline()
+	fmt.Println(ok, actual.Equal(deadline)) // true true
+	fmt.Println(ctx.Err())                  // context deadline exceeded
+}
+
+type contextKey string
+
+const requestIDKey contextKey = "requestID"
+
+func withRequestID(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, requestIDKey, id)
+}
+
+func requestID(ctx context.Context) (string, bool) {
+	id, ok := ctx.Value(requestIDKey).(string)
+	return id, ok
+}
+
+func showValues(root context.Context) {
+	ctx := withRequestID(root, "req-42")
+	id, ok := requestID(root)
+	fmt.Printf("%q %t\n", id, ok) // "" false
+	fmt.Println(requestID(ctx))   // req-42 true
+
+	parent, cancel := context.WithCancel(ctx)
+	defer cancel()
+	detached := context.WithoutCancel(parent)
+
+	cancel()
+	<-parent.Done()
+	fmt.Println(detached.Err(), detached.Done() == nil) // <nil> true
+	fmt.Println(requestID(detached))                    // req-42 true
+}
+
+func showCause(parent context.Context) {
+	ctx, cancel := context.WithCancelCause(parent)
+	defer cancel(nil)
+
+	cancel(errors.New("результат больше не нужен"))
+	<-ctx.Done()
+	fmt.Println(ctx.Err())          // context canceled
+	fmt.Println(context.Cause(ctx)) // результат больше не нужен
 }

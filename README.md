@@ -1,208 +1,282 @@
-# Дженерики
+# Отмена работы через `context.Context`
 
-Дженерики позволяют написать одну функцию для нескольких типов. Например, поиск числа в `[]int`
-и строки в `[]string` устроен одинаково. Функция перебирает элементы и сравнивает каждый с искомым
-значением. Тип элемента можно сделать параметром функции.
+Пакет `context` управляет временем жизни операций. Он позволяет передать по цепочке вызовов сигнал
+отмены, дедлайн и метаданные конкретного запроса. Для разработчика на JavaScript ближайшая аналогия
+сигналу отмены — `AbortSignal`. В Go тот же объект `context.Context` также предоставляет доступ
+к дедлайну и метаданным и служит родителем для производных контекстов.
 
-## Одна функция поиска для разных типов
+**Отмена кооперативная.** Контекст сообщает, что результат больше не нужен. Функция или горутина
+сама замечает сигнал, освобождает свои ресурсы и возвращает управление.
+
+## 1. Интерфейс `Context`
 
 ```go
-func contains[T comparable](items []T, target T) bool {
-	for _, item := range items {
-		if item == target {
-			return true
+type Context interface {
+	Deadline() (deadline time.Time, ok bool)
+	Done() <-chan struct{}
+	Err() error
+	Value(key any) any
+}
+```
+
+| Метод | Что возвращает |
+| --- | --- |
+| `Deadline()` | Предельный момент работы. `ok == false`, если дедлайна нет. |
+| `Done()` | Канал, который закрывается при отмене. У контекста без отмены канал может быть `nil`. |
+| `Err()` | `nil` до отмены, затем `context.Canceled` или `context.DeadlineExceeded`. |
+| `Value(key)` | Значение по ключу или `nil`, если ключ отсутствует. |
+
+Закрытие `Done` разблокирует всех, кто читает из этого канала. Отправлять значение каждой
+горутине отдельно не нужно. Чтение из канала `nil` блокируется навсегда, а ветка `select`
+с таким каналом никогда не готова.
+
+## 2. Создание контекста
+
+| Функция | Когда использовать |
+| --- | --- |
+| `context.Background()` | Начать независимую операцию, например в `main` или тесте. |
+| `context.TODO()` | Обозначить место, где ещё нужно определить, какой контекст передавать. |
+| `context.WithCancel(parent)` | Отменить работу явным вызовом `cancel()`. |
+| `context.WithTimeout(parent, duration)` | Ограничить работу заданной длительностью. |
+| `context.WithDeadline(parent, deadline)` | Ограничить работу конкретным моментом времени. |
+| `context.WithValue(parent, key, value)` | Добавить метаданные запроса. |
+| `context.WithoutCancel(parent)` | Сохранить доступ к метаданным родителя и начать отдельный жизненный цикл. |
+
+`Background()` и `TODO()` возвращают пустые контексты без отмены и дедлайна. Если контекст уже
+пришёл от вызывающего кода, передавайте его дальше первым параметром под именем `ctx`. Новый
+`Background()` внутри цепочки разорвёт связь с исходной операцией. Для API передавайте контекст
+на каждый вызов. Например, у HTTP-обработчика исходный контекст доступен через `r.Context()`.
+
+`WithCancel`, `WithTimeout` и `WithDeadline` возвращают производный контекст и функцию отмены.
+Контекст передают выполняемой работе, а `cancel` остаётся у кода, который управляет её жизненным циклом.
+
+## 3. Наследование контекста
+
+Каждый производный контекст связан с родителем. **Отмена идёт вниз по дереву.** Отмена одного
+дочернего контекста оставляет родителя и соседние ветви активными.
+
+```text
+parent
+├── first
+└── second
+```
+
+```go
+parent, cancelParent := context.WithCancel(context.Background())
+defer cancelParent()
+
+first, cancelFirst := context.WithCancel(parent)
+defer cancelFirst()
+second, cancelSecond := context.WithCancel(parent)
+defer cancelSecond()
+
+cancelFirst()
+<-first.Done()
+fmt.Println(first.Err(), parent.Err(), second.Err()) // context canceled <nil> <nil>
+
+cancelParent()
+<-second.Done()
+fmt.Println(parent.Err(), second.Err()) // context canceled context canceled
+```
+
+Дочерний контекст может сократить время работы, которое дал родитель. Если у родителя осталось
+100 мс, а дочерний вызов запрашивает тайм-аут 500 мс, действующий дедлайн всё равно наступит
+примерно через 100 мс. Когда родитель отменится, сигнал получит и дочерняя операция.
+
+В API контекст обычно передают первым параметром и называют `ctx`. В HTTP-обработчике исходный
+контекст берут из `r.Context()`. Для входящего запроса он отменяется, например, при закрытии
+соединения с клиентом или после возврата обработчика. Вложенный вызов может установить свой
+тайм-аут поверх этого контекста и сохранит связь с запросом.
+
+## 4. `WithCancel` — ручная отмена
+
+Сразу после создания дочернего контекста обычно пишут `defer cancel()`. Вызов отмены отвязывает
+контекст от родителя и останавливает связанный с ним таймер, если тот ещё работает. Повторный
+вызов безопасен, поэтому явную отмену можно сочетать с `defer cancel()`. В цикле `defer`
+сработает при выходе из всей функции. Для контекста на одну итерацию вызовите `cancel()` в конце
+итерации или вынесите её работу в отдельную функцию.
+
+Функция, ожидающая результат в канале, может через `select` одновременно ждать значение и отмену.
+
+```go
+func waitResult(ctx context.Context, results <-chan string) (string, error) {
+	select {
+	case <-ctx.Done():
+		return "", ctx.Err()
+	case result, ok := <-results:
+		if !ok {
+			return "", errors.New("канал закрыт без результата")
 		}
+		return result, nil
 	}
-	return false
 }
 ```
 
-### `T` — имя параметра типа
+`select` блокируется, пока хотя бы одна операция с каналом не станет возможной. Проверка `ok`
+отличает закрытие канала результатов от получения пустой строки. Если результат уже доступен
+и контекст одновременно отменён, **порядок веток не задаёт приоритет**. Go случайно выбирает
+одну из готовых веток. Если функция должна отдельно обрабатывать отмену, которая произошла
+до начала вызова, она может проверить `ctx.Err()` перед входом в `select`. Это не исключает
+отмену между проверкой и получением результата.
 
-`T` — имя, выбранное автором функции. **Параметр типа** обозначает тип, который станет известен при
-использовании функции. В `items []T` и `target T` буква `T` обозначает один и тот же тип. Если
-для `T` выбран `int`, функция принимает срез `[]int` и искомое значение типа `int`.
-
-### `[ ]` — параметры и аргументы типа
-
-В объявлении `contains[T comparable]` квадратные скобки содержат параметр `T` и его ограничение
-`comparable`. **Ограничение типа** определяет, какие типы можно подставить и какие операции доступны
-внутри функции. При использовании `contains[string]` в скобках передаётся **аргумент типа** `string`.
-Круглые скобки после имени функции содержат параметры значений в объявлении и сами значения при вызове.
-
-В записи `[]T` пустые скобки перед типом элемента обозначают срез.
+Если контекст активен и значение уже лежит в буфере, функция сразу вернёт результат.
 
 ```go
-fmt.Println(contains([]int{1, 2, 3}, 2))                      // true
-fmt.Println(contains[string]([]string{"Go", "Rust"}, "Java")) // false
+results := make(chan string, 1)
+results <- "готово"
+value, err := waitResult(context.Background(), results)
+fmt.Println(value, err) // готово <nil>
 ```
 
-В первом вызове компилятор выводит `T = int` из аргументов. Во втором `[string]` указан явно.
-Его можно опустить, поскольку `[]string` уже даёт компилятору нужную информацию.
-Вызов `contains([]int{1, 2, 3}, "2")` не скомпилируется. Строка `"2"` не подходит параметру
-`target` типа `int`.
-
-### `comparable` — ограничение для проверки равенства
-
-`comparable` — предобъявленный интерфейс. Ограничение `T comparable` разрешает использовать
-`==` и `!=` для значений типа `T`. Например, подходят числа, строки и указатели. Порядок
-из этого ограничения не следует. Для указателей доступно сравнение на равенство, а оператор `<`
-для них не определён.
-
-Срезы нельзя сравнить друг с другом через `==`, поэтому `[][]int` не подойдёт для `contains`.
-У `[]any` есть особый случай. Вызов `contains[any]([]any{[]int{1}}, []int{1})` компилируется,
-но вызовет панику при сравнении двух интерфейсных значений, в которых лежат срезы одного типа.
-Это правило уже разбиралось в [уроке об интерфейсах][lesson-030].
-
-## Какие операции разрешает ограничение
-
-Компилятор проверяет тело функции по её ограничению. Например, чтобы применить `+` к двум
-значениям типа `T`, сложение должно быть доступно для каждого типа из ограничения.
-
-### `any` — ограничение, которое допускает любой тип
-
-`any` — предобъявленный псевдоним `interface{}`. При ограничении `T any` можно подставить
-любой тип, включая срез или функцию. Значение сохраняет выбранный тип.
+Для ручной отмены запустим ту же функцию в горутине и оставим канал результатов пустым.
 
 ```go
-func first[T any](items []T) T {
-	return items[0] // Для пустого среза этот индекс вызовет панику.
+ctx, cancel := context.WithCancel(context.Background())
+defer cancel()
+
+results := make(chan string)
+finished := make(chan error, 1)
+go func() {
+	_, err := waitResult(ctx, results)
+	finished <- err
+}()
+
+cancel()
+fmt.Println(<-finished) // context canceled
+```
+
+В `results` здесь никто не пишет, поэтому сработает ветка отмены. **Вызов `cancel()` не ждёт,
+пока работа завершится.** Чтение из `finished` отдельно дожидается возврата `waitResult`.
+Если рабочая горутина сама отправляет результат, ей тоже может понадобиться `select` с `ctx.Done()`,
+чтобы она могла завершиться, даже если получатель перестал читать.
+
+При последовательной работе проверяйте `ctx.Err()` на границах порций вычислений. При вызове
+блокирующего API передавайте `ctx` в метод, который поддерживает отмену. Например, у HTTP-клиента
+`http.NewRequestWithContext` связывает контекст с получением соединения, отправкой запроса и чтением
+ответа. Сторонняя функция, которая игнорирует контекст, продолжит работу после `cancel()`.
+Обёртка в горутину даёт возможность прекратить ожидание, но сама по себе не останавливает вызов.
+
+## 5. `WithTimeout` и `WithDeadline` — ограничение времени
+
+**Тайм-аут** — допустимая длительность ожидания. **Дедлайн** — конкретный момент времени,
+после которого работа должна быть отменена. `context.WithTimeout(parent, timeout)` вычисляет
+дедлайн как `time.Now().Add(timeout)`. `context.WithDeadline(parent, deadline)` принимает
+уже вычисленный момент. Узнать действующий предел можно через `ctx.Deadline()`.
+Второе возвращаемое значение `ok` показывает, есть ли дедлайн.
+
+```go
+ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+defer cancel()
+
+results := make(chan string)
+_, err := waitResult(ctx, results)
+fmt.Println(err)                                     // context deadline exceeded
+fmt.Println(errors.Is(err, context.DeadlineExceeded)) // true
+```
+
+В этом примере единственный способ выйти из ожидания — дождаться истечения тайм-аута. Если вручную
+вызвать `cancel()` раньше, ошибка будет `context.Canceled`. Используйте `errors.Is`, когда ошибка
+могла быть обёрнута через `fmt.Errorf("...: %w", err)`.
+
+Если предельный момент уже известен, передайте его напрямую. Прошедший дедлайн отменяет
+производный контекст сразу.
+
+```go
+deadline := time.Now().Add(-time.Second)
+ctx, cancel := context.WithDeadline(context.Background(), deadline)
+defer cancel()
+
+actual, ok := ctx.Deadline()
+fmt.Println(ok, actual.Equal(deadline)) // true true
+fmt.Println(ctx.Err())                  // context deadline exceeded
+```
+
+## 6. `WithValue` — метаданные запроса
+
+`WithValue` создаёт производный контекст с новым значением. Когда локального значения по ключу нет,
+поиск продолжается в родительском контексте. Если добавить тот же ключ ещё раз, новое значение
+будет видно в новой ветке. Родитель сохранит своё значение.
+
+```go
+type contextKey string
+
+const requestIDKey contextKey = "requestID"
+
+func withRequestID(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, requestIDKey, id)
 }
 
-fmt.Println(first([]string{"Go", "Rust"})) // Go
-```
-
-Для индексирования здесь достаточно знать, что `items` — срез. Тип результата — `string`,
-поскольку компилятор выводит `T = string`. Сравнение двух значений `T` через `==` при
-`T any` не скомпилируется. Среди допустимых типов есть срезы и функции, для которых такое
-сравнение не определено. `any` и `comparable` — предобъявленные имена, а `interface` — ключевое слово.
-
-### `~` — типы с заданным базовым типом
-
-Ограничение `T int` допускает только тип `int` и его псевдонимы. Объявление `type count int`
-создаёт отдельный тип `count` с базовым типом (underlying type) `int`. Чтобы принять и `int`,
-и `count`, используют `T ~int`. Символ `~` проверяет совпадение базового типа. Преобразования
-значений при этом нет. [Урок об определениях типов][lesson-017]
-
-Справа от `~` пишут тип, чей базовый тип совпадает с ним самим. Например, `~int` и `~[]E`
-допустимы, а `~count` не компилируется, поскольку базовый тип `count` — `int`.
-
-### `|` — объединение вариантов
-
-`T int | int64` допускает `int` или `int64`. В `T ~int | ~int64` каждый вариант также
-включает типы с соответствующим базовым типом. При каждом вызове у `T` один конкретный тип,
-поэтому `sum` по-прежнему принимает срез с одним типом элементов.
-
-```go
-func sum[T ~int | ~int64](values []T) T {
-	var total T
-	for _, value := range values {
-		total += value
-	}
-	return total
-}
-
-type count int
-
-total := sum([]count{2, 3})
-fmt.Printf("%v (%T)\n", total, total) // 5 (main.count)
-```
-
-Обе группы типов поддерживают `+`. Компилятор выводит `T = count`, поэтому результат тоже
-имеет тип `count`. Варианты, записанные конкретными типами или через `~`, должны быть
-непересекающимися. Например, `int | ~int` не скомпилируется, поскольку `~int` уже включает `int`.
-
-### `interface{ ... }` — явная запись ограничения
-
-Запись `[T ~int | ~int64]` сокращает `[T interface{ ~int | ~int64 }]`. Явная форма нужна,
-например, чтобы дать ограничению имя и использовать его в нескольких функциях.
-
-```go
-type integer interface {
-	~int | ~int64
+func requestID(ctx context.Context) (string, bool) {
+	id, ok := ctx.Value(requestIDKey).(string)
+	return id, ok
 }
 ```
 
-С таким объявлением у `sum` можно написать `[T integer]`. Интерфейс с перечислением типов
-можно использовать как ограничение, но объявление переменной `var n integer` не скомпилируется.
-Go разрешает такие интерфейсы только в ограничениях и в составе других интерфейсов-ограничений.
-Если в интерфейсе несколько строк с требованиями, тип должен удовлетворять каждой из них.
-Например, если добавить строку `String() string`, подойдут только типы из объединения с этим методом.
-
-### `,` — разделитель параметров и аргументов типа
-
-В `[A any, B comparable]` запятая разделяет два объявления. У `A` и `B` свои ограничения.
-Параметры с общим ограничением можно сгруппировать. Запись `[A, B any]` означает
-`[A any, B any]` и позволяет выбрать для `A` и `B` разные типы.
-В списке аргументов типа, например `[string, int]`, типы подставляются в порядке объявления параметров.
-
-## Как прочитать сигнатуру `slices.Contains`
-
-В стандартной библиотеке уже есть функция для поиска элемента. Её сигнатура выглядит так.
-
 ```go
-func Contains[S ~[]E, E comparable](s S, v E) bool
+root := context.Background()
+ctx := withRequestID(root, "req-42")
+
+id, ok := requestID(root)
+fmt.Printf("%q %t\n", id, ok) // "" false
+fmt.Println(requestID(ctx))  // req-42 true
 ```
 
-- `E` — тип элемента. Ограничение `comparable` разрешает сравнивать его значения.
-- `S` — тип всего среза. Ограничение `~[]E` требует, чтобы его базовым типом был срез с элементами типа `E`.
-  Для `nameList` базовый тип — `[]string`, поэтому из `S = nameList` компилятор выводит `E = string`.
+Ключ должен быть сравнимым. Собственный закрытый тип ключа защищает от коллизий с другими пакетами,
+даже когда в них выбран тот же текст ключа. Проверка типа в форме `id, ok := ...` безопасно
+обрабатывает отсутствующее значение и значение другого типа.
 
-Отдельный параметр для типа среза особенно полезен, когда функция возвращает тот же тип.
-Например, у `slices.Clone` результат имеет тип `S`.
+Подходящие значения — идентификатор запроса или трассировки, который нужен нескольким слоям.
+Обязательные аргументы передавайте явно. Сервисы, настройки и подключения к БД передавайте
+через обычные зависимости.
 
-```go
-type nameList []string
+### `WithoutCancel` — метаданные с отдельным жизненным циклом
 
-names := nameList{"Tom", "Bob"}
-fmt.Println(slices.Contains(names, "Bob")) // true
-
-cloned := slices.Clone(names)
-fmt.Printf("%T %v\n", cloned, cloned) // main.nameList [Tom Bob]
-```
-
-Здесь `S` — `nameList`, а `E` — `string`. Поэтому копия сохраняет тип `nameList`.
-
-## Обобщённые типы
-
-Параметр типа можно объявить и у структуры. Например, в паре оба поля имеют один тип.
+`context.WithoutCancel(ctx)` (Go 1.21+) сохраняет доступ к значениям `ctx`, но у производного
+контекста `Done() == nil`, `Err() == nil` и нет дедлайна. Если работа должна пережить исходный
+запрос, её можно ограничить собственным тайм-аутом поверх такого контекста.
 
 ```go
-type pair[T any] struct {
-	first  T
-	second T
-}
+parent, cancel := context.WithCancel(withRequestID(context.Background(), "req-42"))
+defer cancel()
+detached := context.WithoutCancel(parent)
 
-fmt.Println(pair[int]{first: 1, second: 2})           // {1 2}
-fmt.Println(pair[string]{first: "Go", second: "Rust"}) // {Go Rust}
+cancel()
+<-parent.Done()
+fmt.Println(detached.Err(), detached.Done() == nil) // <nil> true
+fmt.Println(requestID(detached))                     // req-42 true
 ```
 
-При использовании обобщённого типа аргументы типа указываются явно. `pair[int]` и `pair[string]` —
-два разных типа. Ограничение `any` позволяет хранить любые значения выбранного типа.
-Про параметры типов у методов подробнее рассказано в [уроке о методах][lesson-019].
+## 7. `context.Cause` — причина отмены
 
-## Когда выбирать дженерики
+`ctx.Err()` даёт стандартный статус. Чтобы передать причину отмены для диагностики, используют
+`context.WithCancelCause` и `context.Cause` (Go 1.20+).
 
-Дженерики полезны, когда один алгоритм работает одинаково для нескольких типов и важно сохранить
-связь между ними. В `contains` искомое значение связано с типом элемента среза, а в `slices.Clone`
-тип результата связан с типом входного среза.
+```go
+ctx, cancel := context.WithCancelCause(context.Background())
+defer cancel(nil)
 
-Если функции достаточно общего поведения, подходит интерфейс. Например, функция чтения принимает
-`io.Reader`, когда ей нужны только байты и метод `Read`.
+cancel(errors.New("результат больше не нужен"))
+<-ctx.Done()
+fmt.Println(ctx.Err())          // context canceled
+fmt.Println(context.Cause(ctx)) // результат больше не нужен
+```
 
-Примеры из [hello.go](hello.go) запускаются командой `go run hello.go`.
+Причину определяет первая отмена, которая дошла до этого контекста. Если родитель отменился первым,
+его причина переходит к дочернему контексту. Если причина не задана, `context.Cause(ctx)`
+возвращает тот же результат, что и `ctx.Err()`.
+
+Все примеры можно запустить командой `go run hello.go`. Код находится в [hello.go](hello.go).
 
 ## Источники
 
-- [Go Specification — Type parameter declarations](https://go.dev/ref/spec#Type_parameter_declarations)
-- [Go Specification — General interfaces](https://go.dev/ref/spec#General_interfaces)
-- [Go Specification — Underlying types](https://go.dev/ref/spec#Underlying_types)
-- [Go Specification — Type constraints](https://go.dev/ref/spec#Type_constraints)
-- [Go Specification — Satisfying a type constraint](https://go.dev/ref/spec#Satisfying_a_type_constraint)
-- [Go Specification — Instantiations](https://go.dev/ref/spec#Instantiations)
-- [Go Specification — Type inference](https://go.dev/ref/spec#Type_inference)
-- [`slices.Contains`](https://pkg.go.dev/slices#Contains) и [`slices.Clone`](https://pkg.go.dev/slices#Clone)
-
-[lesson-017]: https://github.com/Hardome/learn-golang/tree/lesson-017-type-aliases
-[lesson-019]: https://github.com/Hardome/learn-golang/tree/lesson-019-methods
-[lesson-030]: https://github.com/Hardome/learn-golang/tree/lesson-030-interfaces
+- [Интерфейс `context.Context`](https://pkg.go.dev/context#Context)
+- [`Background`](https://pkg.go.dev/context#Background) и [`TODO`](https://pkg.go.dev/context#TODO)
+- [`WithCancel`](https://pkg.go.dev/context#WithCancel) и [`CancelFunc`](https://pkg.go.dev/context#CancelFunc)
+- [`WithTimeout`](https://pkg.go.dev/context#WithTimeout) и [`WithDeadline`](https://pkg.go.dev/context#WithDeadline)
+- [`WithCancelCause`](https://pkg.go.dev/context#WithCancelCause) и [`Cause`](https://pkg.go.dev/context#Cause)
+- [Go Language Specification — Select statements](https://go.dev/ref/spec#Select_statements)
+- [`http.Request.Context`](https://pkg.go.dev/net/http#Request.Context)
+- [`http.NewRequestWithContext`](https://pkg.go.dev/net/http#NewRequestWithContext)
+- [`errors.Is`](https://pkg.go.dev/errors#Is)
+- [`WithValue`](https://pkg.go.dev/context#WithValue) и [`WithoutCancel`](https://pkg.go.dev/context#WithoutCancel)
+- [`AbortSignal` в MDN](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal)
