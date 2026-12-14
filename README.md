@@ -53,16 +53,16 @@
 | 058 | [Тестирование в Go][lesson-058] |
 | 059 | [Дженерики][lesson-059] |
 | 060 | [Отмена работы через `context.Context`][lesson-060] |
+| 061 | [Отправка сетевого запроса через `net.Dial`][lesson-061] |
+| 062 | [TCP-сервер. Обработка подключений][lesson-062] |
+| 063 | [Взаимодействие TCP-клиента и сервера][lesson-063] |
+| 064 | [Тайм-ауты сетевых операций][lesson-064] |
+| 065 | [Отправка HTTP-запросов][lesson-065] |
 
 ### Запланированные уроки
 
 | № | Урок |
 | --- | --- |
-| 061 | Сетевое программирование. Отправка запроса через `net.Dial` |
-| 062 | TCP-сервер. Обработка подключений |
-| 063 | Взаимодействие TCP-клиента и сервера |
-| 064 | Тайм-ауты сетевых операций |
-| 065 | Отправка HTTP-запросов |
 | 066 | Настройка и повторное использование `http.Client` |
 | 067 | Реляционные базы данных и `database/sql` |
 | 068 | MySQL |
@@ -134,3 +134,8 @@ go vet hello.go
 [lesson-058]: https://github.com/Hardome/learn-golang/tree/lesson-058-testing
 [lesson-059]: https://github.com/Hardome/learn-golang/tree/lesson-059-generics
 [lesson-060]: https://github.com/Hardome/learn-golang/tree/lesson-060-context-cancellation
+[lesson-061]: https://github.com/Hardome/learn-golang/tree/lesson-061-network-dial
+[lesson-062]: https://github.com/Hardome/learn-golang/tree/lesson-062-tcp-server
+[lesson-063]: https://github.com/Hardome/learn-golang/tree/lesson-063-tcp-client-server
+[lesson-064]: https://github.com/Hardome/learn-golang/tree/lesson-064-network-timeouts
+[lesson-065]: https://github.com/Hardome/learn-golang/tree/lesson-065-http-requests
