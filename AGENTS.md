@@ -16,140 +16,112 @@ Each lesson lives on its own branch, named `lesson-NNN-topic`, such as `lesson-0
 
 Use a three-digit lesson number and a lowercase, hyphen-separated English topic.
 
+Create each new lesson branch from the latest `main`. Keep the shared version of `AGENTS.md` on `main`.
+To update the guidelines in an existing lesson, fetch `origin` and run
+`git restore --source=origin/main -- AGENTS.md` from the lesson branch. Review and commit the file.
+If the lesson has local changes to the guidelines, reconcile them before replacing the file.
+
 - `README.md` contains the complete explanation of the lesson in Russian.
 - `hello.go` contains runnable examples that reinforce the lesson.
 - Additional files may be introduced when required by the topic.
 
 ## Teaching Principles
 
+### Teaching priorities
+
+The goal is to help the reader learn Go, understand its behavior, and use it independently.
+When requirements conflict, prioritize technical correctness, clarity, relevance, and simplicity over completeness.
+Do not confuse educational quality with the amount of information covered.
+
 ### Build a mental model
 
-Start by explaining what the concept is, how it works, and why it exists in Go.
+Explain what a concept is, why it is useful, and how to use it. Explain how it works when understanding the
+mechanism helps the reader predict behavior or avoid a wrong mental model.
 
-Introduce the fundamental concepts and terminology before relying on them in subsequent explanations.
-
-Explain the underlying mechanism when it helps predict program behavior. Distinguish between language guarantees
-and implementation details.
-
-Do not reduce the lesson to definitions, syntax descriptions, or isolated facts.
-
-After reading the lesson, the reader should be able to reason about unfamiliar examples independently.
+Assume familiarity with general programming and JavaScript/TypeScript. Explain Go-specific behavior rather than
+repeating general programming knowledge. Compare with JavaScript or TypeScript only when the comparison helps.
+Distinguish language guarantees, documented API behavior, and implementation details when the distinction matters.
 
 ### Explain progressively
 
-Organize the material from fundamental concepts to more advanced behavior.
+Start with the ordinary use case and a small example. Introduce terminology before relying on it.
+Then explain the important behavior and practical limitations that are relevant to the current topic.
+Each section should build on concepts already introduced or reasonably known to the reader.
 
-Prefer the following progression when appropriate:
-
-1. Definition and fundamental concepts.
-2. Basic syntax and behavior.
-3. How and why the mechanism works.
-4. Related operations and practical usage.
-5. Important differences and limitations.
-6. Non-obvious behavior, common mistakes, and edge cases.
-
-Adapt this progression to the topic. Do not force every lesson into the same structure or introduce unnecessary
-sections merely to satisfy a template.
-
-Each section should build on concepts introduced earlier.
-
-### Explain causes, not just results
-
-For every important rule, explain both what happens and why it happens.
-
-Do not merely describe what the code does or repeat its output in prose.
-
-When relevant, explain:
-
-- What values are created, copied, shared, modified, or returned.
-- What a length, index, capacity, or offset actually measures.
-- How Go evaluates an expression or performs an operation.
-- Why seemingly similar operations produce different results.
-- Why code fails to compile, panics, or produces unexpected behavior.
-- Which guarantees come from the language specification.
-
-Include implementation details only when they materially improve understanding of the current topic.
-
-### Use meaningful comparisons
-
-Use contrasting examples when they reveal an important difference in behavior.
-
-When comparing related operations, reuse the same small input so that differences are easy to identify.
-
-Explicitly explain the reason for the difference rather than leaving the reader to infer it from the output.
-
-Compare Go with JavaScript or TypeScript when the comparison helps transfer existing knowledge or prevents an
-incorrect assumption.
-
-Do not add comparisons merely because the reader knows another language.
-
-### Explain practical usage
-
-When relevant, explain when and why a feature should be used.
-
-Distinguish between what is technically possible and what is idiomatic Go.
-
-When multiple approaches solve the same problem, explain their differences, limitations, and relevant trade-offs.
-
-Discuss performance, allocations, complexity, or memory behavior only when they affect the choice of approach.
-
-Avoid unsupported performance claims and premature optimization advice.
-
-### Cover important edge cases
-
-Include edge cases that reveal a language rule, change program behavior, or prevent a realistic mistake.
-
-Prioritize cases that are relevant to practical development and technical interviews.
-
-Explain why the edge case behaves differently from the ordinary case.
-
-Do not turn the lesson into an exhaustive catalog of obscure language behavior.
+Explain causes, not just results, when the result is non-obvious. Do not explain every line of code,
+obvious operation, or incidental implementation detail. Use contrasting examples when they reveal a meaningful
+difference, preferably with the same small input.
 
 ### Balance depth and conciseness
 
-Be thorough without being verbose.
+Teach at the minimum depth sufficient for correct understanding and practical use, not merely memorizing syntax.
+The reader should be able to reason about ordinary unfamiliar examples after reading the lesson.
+Expand the explanation when the concept itself requires it, not to make coverage exhaustive.
 
-Let the complexity of the topic determine the length of the explanation. Do not impose arbitrary limits on the
-number of paragraphs, sections, or examples.
+- Explain the normal behavior first; do not interrupt it with a series of qualifications.
+- Include mechanisms, trade-offs, edge cases, and performance details only when they materially affect understanding,
+  practical usage, or a relevant interview question.
+- Avoid explaining adjacent concepts, rare cases, and implementation details just because they are related.
+- Do not repeat the same idea in prose, lists, comments, and summaries.
+- Do not sacrifice a necessary explanation for brevity.
 
-Use as many words as necessary to explain the concept correctly, but no more.
+### Adapt depth to the topic
 
-Avoid:
+Do not apply the same level of detail to every lesson.
 
-- Generic introductions and motivational statements.
-- Repeating the same rule in different words.
-- Obvious statements that add no technical understanding.
-- Unnecessary historical background.
-- Artificially simplified explanations that sacrifice correctness.
-- Excessive abstraction, terminology, or academic language.
-- Conclusions that merely repeat the entire lesson.
+Simple APIs and operations should have concise explanations.
+Fundamental or complex Go concepts may require substantial explanations,
+multiple examples, comparisons, and important edge cases.
 
-Do not omit important explanations simply to make the lesson shorter.
+Do not omit essential concepts merely because they are absent from
+the supplied material.
+
+Distinguish between unnecessary detail and necessary conceptual depth.
+
+If understanding a mechanism is essential to reasoning about Go programs,
+explain it thoroughly, even if it increases the lesson length.
+
+The goal is to reduce cognitive overhead, not educational value.
+
+### Highlight important nuances
+
+Do not omit a genuinely important detail just because the lesson is introductory.
+A detail deserves emphasis if omitting it would create a wrong mental model, cause a realistic mistake,
+change the expected behavior, or hide a central Go-specific distinction relevant to the current lesson.
+
+Present the main explanation first, then highlight the nuance near the relevant example or section:
+
+- Use **Важно:** followed by a short explanation for a single important rule or warning.
+- Use a descriptive `###` heading for a nuance that needs its own explanation or example.
+- Use **На собеседовании:** only for a meaningful interview-specific distinction not already obvious from the lesson.
+
+Explain what matters, why it matters, and, when needed, show one focused example.
+Do not use these labels mechanically or highlight ordinary facts. Avoid a separate catalog of minor caveats.
+If a warning is needed to understand or safely execute an example, place it before that example.
 
 ## Lesson Scope
 
 Stay within the current lesson topic.
 
-When the user provides material, use its questions, examples, and structure as the foundation of the lesson.
+When the user provides educational material, preserve its teaching intent, topic order, examples, and approximate
+level of detail when they are logically coherent. Treat the material as the baseline for scope, not as a request
+for exhaustive coverage.
 
-Preserve the supplied topic order when it is logically coherent. Reorganize it only when necessary to explain
-prerequisites, improve progression, or correct conceptual inconsistencies.
+Correct inaccuracies and unclear explanations. Add missing concepts only when they are needed for correct
+understanding, practical usage, or an important nuance of the current topic. Reorganize the material only when
+it improves the learning progression.
 
-Treat supplied material as a starting point, not as the limit of the explanation.
+Mention adjacent topics briefly when relevant. Link to other lessons for deeper explanations when available.
+Do not introduce unrelated prerequisites merely to support an unnecessarily complex example.
 
-Correct inaccuracies, clarify ambiguous statements, and fill gaps that prevent a complete understanding of the topic.
-
-Add missing concepts when they are necessary to understand the topic, predict its behavior, or avoid common mistakes.
-
-Mention adjacent topics briefly when necessary. Link to other lessons for detailed explanations instead of
-expanding the scope of the current lesson.
+Use official documentation to verify correctness, not as a reason to expand the scope of the lesson.
 
 ## README Structure
 
 `README.md` is the primary learning material and must stand on its own.
 
-The reader should be able to understand the complete topic without opening `hello.go`, reading another lesson,
-or following external documentation links.
+The reader should be able to understand the lesson and its essential behavior without opening `hello.go`, reading
+another lesson, or following external documentation links.
 
 ### Opening
 
@@ -163,8 +135,8 @@ Do not start with generic introductions, learning objectives, or descriptions of
 
 Divide the lesson into logical sections with descriptive headings.
 
-Each major concept should have its own section. Use subsections for distinct rules, behaviors, and edge cases
-within that concept.
+Give major concepts their own sections when useful. Use subsections for important nuances that need separate
+explanation. Do not create a heading for every minor detail.
 
 Prefer headings that identify the actual concept or operation rather than generic headings such as "More Details",
 "Additional Information", or "Things to Know".
@@ -173,22 +145,12 @@ Arrange sections so that explanations progress naturally and do not depend on co
 
 ### Explanations
 
-Use the following pattern when explaining an important rule:
+State the concept clearly, demonstrate it with a focused example, and explain the cause or practical implication
+when it is not obvious. This is a flexible teaching pattern, not a mandatory template for every fact.
 
-1. State the rule or concept clearly.
-2. Explain the mechanism behind it.
-3. Demonstrate the behavior with a focused example.
-4. Explain any non-obvious result or practical implication.
-
-This is a teaching pattern, not a mandatory visible template. Do not label every explanation with these steps.
-
-Keep paragraphs focused on one idea.
-
-Place explanations and examples together so that the reader does not need to navigate between sections to
-understand a single rule.
-
-Use **bold text** to emphasize important distinctions, limitations, and language guarantees. Avoid excessive
-emphasis.
+Keep paragraphs focused on one idea. Place explanations and examples together.
+Use **bold text** and descriptive subsections for genuinely important distinctions, following the guidance in
+`Highlight important nuances`. Avoid interrupting the main explanation with secondary qualifications.
 
 ### Tables and quick references
 
@@ -219,62 +181,52 @@ Finish the lesson with an `Источники` section containing links to the r
 
 ### Examples in README
 
-Place short Go code blocks immediately after or near the explanation they illustrate.
+Place short Go code blocks near the explanation they illustrate. Each example must be independently understandable
+and demonstrate one concept or a small group of closely related concepts.
 
-Each code block should demonstrate one rule or a small group of closely related rules.
+By default, write statements as if they were placed directly inside `main`:
 
-Prefer several focused examples over one large example covering multiple unrelated concepts.
+- Declare all variables, constants, and other values needed by the example within that example.
+- Do not rely on declarations from previous snippets or on code in `hello.go`.
+- Omit `package main`, imports, and the surrounding `main` function when they add no educational value.
+- Demonstrate operations directly, using concrete values instead of unnecessary parameters or configuration.
+- Do not extract simple operations into custom helper functions merely for organization or reuse.
+- When the topic requires functions, types, methods, or multiple files, show the complete necessary context.
+  Include a full program when declarations cannot reasonably be placed inside `main`.
 
-Use the smallest example that clearly demonstrates the behavior without introducing irrelevant complexity.
+Use the smallest example that clearly demonstrates the concept. Prefer several independent examples to one large
+program covering unrelated concepts. Use descriptive identifiers and idiomatic Go.
 
-Avoid repeating `package main`, imports, and surrounding boilerplate when they are not necessary to understand
-the example.
+Handle errors appropriately and simply. Do not let error wrapping, logging, architecture, or infrastructure dominate
+the example. Never silently ignore an error that matters to the demonstrated behavior.
 
-Include required context when omitting it would make the example ambiguous.
+Show expected output using concise inline comments OR a separate fenced `text` block, not both for the same output.
+For variable output, describe the expected behavior instead of inventing an exact result.
+Use concise Russian comments to explain important operations, non-obvious behavior, state changes, and expected
+results directly where they occur in the code.
 
-Use descriptive identifiers that reflect the purpose of the example.
+Comments should help the reader follow the example step by step. Do not comment self-explanatory syntax or
+duplicate surrounding prose. Use surrounding prose for explanations that apply beyond the example.
 
-Show exact expected output beside the relevant calls using concise comments.
-When a README example prints output, also show the expected output in a separate fenced `text` block.
-
-Write comments in Russian when an explanation is needed.
-
-Comments should clarify non-obvious behavior, such as:
-
-- What is copied or shared.
-- Which value is modified.
-- What an index or length represents.
-- Why a conversion produces a particular result.
-- Why an operation fails to compile or panics.
-
-Do not use comments to mechanically restate self-explanatory code.
-
-Use surrounding prose to explain the general rule, its mechanism, and its practical significance.
-
-Examples demonstrating compilation errors or panics must explicitly identify the failure and explain its cause.
+Clearly label examples that intentionally fail to compile or panic and explain the cause.
 
 ### Runnable examples
 
-`hello.go` contains runnable, idiomatic Go examples in `package main`.
+`hello.go` contains runnable, idiomatic Go examples in `package main` and reinforces the README in the same order.
 
-Organize examples in the same logical order as the README.
+- Prefer direct sequential code inside `main` for simple operations.
+- Use separate functions or local scopes only when the topic requires them or they genuinely improve clarity.
+- Avoid helper abstractions, production-oriented architecture, excessive error wrapping, and unrelated infrastructure.
+- Prefer standard library solutions and minimal dependencies.
+- Cover the main behaviors and genuinely important nuances discussed in the README.
+- Keep examples deterministic when doing so does not substantially increase complexity.
+- External services are acceptable when they naturally fit the topic. Document network access or other prerequisites
+  and explain which output is not guaranteed. Do not build a mock server solely to avoid an external dependency
+  when that server introduces more complexity than the operation being taught.
+- Do not execute examples that intentionally fail to compile or panic. Document them in comments or in the README.
 
-Use separate functions when they improve readability and isolate independent concepts.
-
-Use descriptive Go identifiers and concise Russian comments.
-
-Show exact expected output beside the relevant calls.
-
-Cover the important behaviors and edge cases discussed in the README.
-
-Keep examples deterministic whenever possible.
-
-For non-deterministic behavior, explain which parts of the output are not guaranteed.
-
-Do not include actively executed examples that intentionally fail to compile or panic. Document them in comments
-or in the README instead.
-
-Avoid introducing unnecessary abstractions, dependencies, or architectural patterns into educational examples.
+Keep the runnable example close to the teaching example. Do not make the reader learn additional mechanisms simply
+to understand how the demonstration works. Educational clarity takes precedence over production code organization.
 
 ## Writing Style
 
@@ -353,9 +305,10 @@ Run the following commands from the repository root on the lesson branch:
 | `go build hello.go` | Verify that the lesson builds successfully. |
 | `go vet hello.go` | Check the example for common mistakes. |
 
-Compare the actual program output with the expected output documented in `hello.go` and `README.md`.
-
-Correct discrepancies before completing the lesson.
+Compare actual program output with the expected output or behavior documented in `hello.go` and `README.md`.
+Verify independent README snippets in a minimal program when needed; do not add scaffolding to the README solely
+for verification. Correct discrepancies before completing the lesson. If external prerequisites are unavailable,
+report the limitation instead of claiming the example ran or adding unrelated infrastructure.
 
 The generated executables are ignored by Git.
 
@@ -378,43 +331,27 @@ Name tests `TestSomething` and use Go's `testing` package.
 
 ## Lesson Quality Checklist
 
-Before completing a lesson, review it from the perspective of a developer encountering the topic for the first time.
+Before completing a lesson, review it from the perspective of a developer learning the topic for the first time.
 
 Verify that:
 
-- The opening establishes a correct mental model.
-- Essential terminology is explained before it is used.
-- Sections follow a logical learning progression.
-- Every important rule explains both what happens and why.
-- Examples demonstrate distinct and meaningful behaviors.
-- Non-obvious results are explained rather than merely shown.
-- Important practical limitations and common mistakes are covered.
-- Comparisons clarify differences instead of repeating information.
-- The README is understandable without opening other files.
-- Technical claims and expected outputs are correct.
-- Adjacent topics do not distract from the main lesson.
-- There are no unnecessary explanations, duplicated rules, or filler.
+- The main concept, purpose, and ordinary usage are clear on the first reading.
+- Necessary mechanisms are explained well enough to predict behavior, not just memorize syntax.
+- The depth matches the supplied material unless a clear educational reason justifies additional detail.
+- Essential Go-specific nuances and realistic mistakes are not omitted and are visibly highlighted when appropriate.
+- Secondary details do not interrupt or obscure the main explanation.
+- Every README example is independent, contains the necessary declarations, and is understandable on its own.
+- Simple operations are demonstrated directly, without unnecessary helper functions or infrastructure.
+- `hello.go` reinforces the lesson without adding unrelated complexity.
+- Technical claims and expected outputs are correct; external prerequisites and variable output are identified.
+- The README stands on its own and is easy to scan for later interview preparation.
+- No unnecessary explanations, duplicated output, or filler remain.
 
-Revise the lesson if any of these conditions are not met.
+Use compact tables, short lists, bold emphasis, or simple text diagrams when they genuinely improve understanding.
+Do not use decorative formatting or mandatory summaries. Place warnings near the relevant code.
 
-Prioritize correctness, clarity, logical progression, and practical understanding over brevity or completeness
-for its own sake.
-
-### Visual readability and information hierarchy
-
-Make lessons easy to read, scan, and review before technical interviews.
-
-- Use bold text to highlight essential rules, counterintuitive behavior, and important distinctions.
-- Use short bullet lists when explaining the properties, components, or results of an operation.
-- Prefer compact comparison tables when multiple operations solve similar problems.
-- Explain relevant time complexity, memory usage, and allocation behavior when they affect the choice of approach.
-- Distinguish guaranteed behavior from compiler optimizations and implementation details.
-- Use simple text diagrams when they clarify memory layout, references, execution order, or data representation.
-- Place important warnings near the examples they affect.
-- Avoid long sequences of uniformly formatted paragraphs.
-- Do not use decorative formatting that adds no educational value.
-
-Make the lesson suitable both for initial learning and quick revision without duplicating its content.
+A lesson is complete when the reader understands the topic and its important nuances, not when every related
+fact has been covered. Revise the lesson if the main idea is obscured or an essential explanation is missing.
 
 ## Commits and Pull Requests
 
