@@ -1,136 +1,177 @@
-# Изучаем Go
+# Взаимодействие TCP-клиента и сервера
 
-Учебный репозиторий для изучения Go и повторения перед собеседованиями. У каждого урока своя тема, короткие
-примеры и пограничные случаи, которые помогают понять поведение кода.
+Поверх одного TCP-подключения клиент может отправить несколько запросов и получить на каждый
+ответ. Для этого обе стороны договариваются, где заканчивается одно сообщение и начинается
+следующее. В примере клиент отправляет английское слово, а сервер отвечает переводом.
+**Одна строка — один запрос или ответ.**
 
-Каждый урок хранится в отдельной ветке `lesson-NNN-topic`.
+## Границы сообщений в TCP
 
-`README.md` объясняет тему целиком: вводит понятия, разбирает примеры и даёт ссылки на официальные источники.
+TCP передаёт поток байтов. Вызов `Read(p []byte) (n int, err error)` возвращает до `len(p)`
+байт. Только первые `n` байт буфера относятся к этому чтению. Буфер на 4096 байт задаёт
+максимум одного чтения. Допустим, клиент записал строки `red\n` и `blue\n` двумя вызовами
+`Write`. Сервер может прочитать обе строки одним вызовом `Read` или получить первую строку
+частями, например `re` и `d\n`. Если `Read` вернул данные вместе с ошибкой, интерфейс
+`io.Reader` требует сначала обработать эти данные.
 
-В `hello.go` собраны запускаемые примеры для практики. Ожидаемый вывод указан в комментариях.
+В этом примере конец сообщения обозначен байтом `\n`. `fmt.Fprintln(conn, text)` записывает
+текст и добавляет этот разделитель. Для чтения создаём один `bufio.Scanner` на подключение
+и используем его для всех сообщений. Он дочитывает строку и сохраняет уже полученные байты
+следующей строки в своём буфере.
 
-## Оглавление
-
-| № | Урок |
+| Вызов | Результат |
 | --- | --- |
-| 001 | [Hello, world!](https://github.com/Hardome/learn-golang/tree/lesson-001-hello-world) |
-| 002 | [Переменные](https://github.com/Hardome/learn-golang/tree/lesson-002-variables) |
-| 003 | [Типы](https://github.com/Hardome/learn-golang/tree/lesson-003-types) |
-| 004 | [Константы](https://github.com/Hardome/learn-golang/tree/lesson-004-const) |
-| 005 | [Арифметические операции](https://github.com/Hardome/learn-golang/tree/lesson-005-arithmetic-operations) |
-| 006 | [Условные выражения](https://github.com/Hardome/learn-golang/tree/lesson-006-conditional-expressions) |
-| 007 | [Поразрядные операции](https://github.com/Hardome/learn-golang/tree/lesson-007-bitwise-operations) |
-| 008 | [Операторы присваивания](https://github.com/Hardome/learn-golang/tree/lesson-008-assignment-operators) |
-| 009 | [Массивы](https://github.com/Hardome/learn-golang/tree/lesson-009-arrays) |
-| 010 | [Условные конструкции](https://github.com/Hardome/learn-golang/tree/lesson-010-conditional-statements) |
-| 011 | [Циклы](https://github.com/Hardome/learn-golang/tree/lesson-011-loops) |
-| 012 | [Функции и их параметры](https://github.com/Hardome/learn-golang/tree/lesson-012-functions-and-parameters) |
-| 013 | [Анонимные функции][lesson-013] |
-| 014 | [Замыкания][lesson-014] |
-| 015 | [Рекурсивные функции][lesson-015] |
-| 016 | [Указатели][lesson-016] |
-| 017 | [Псевдонимы и определения типов][lesson-017] |
-| 018 | [Структуры][lesson-018] |
-| 019 | [Методы][lesson-019] |
-| 020 | [Срезы][lesson-020] |
-| 021 | [Карты][lesson-021] |
-| 022 | [Пакеты и их импорт][lesson-022] |
-| 023 | [Модули][lesson-023] |
-| 044 | [Идиоматическая обработка ошибок][lesson-044] |
-| 045 | [Тип `error`][lesson-045] |
-| 046 | [Встроенная функция `panic`][lesson-046] |
-| 047 | [Восстановление после паники с помощью `recover`][lesson-047] |
-| 048 | [Оператор `defer` и отложенное выполнение функций][lesson-048] |
-| 049 | [Операции ввода-вывода. Reader и Writer][lesson-049] |
-| 050 | [Создание и открытие файлов][lesson-050] |
-| 051 | [Чтение и запись файлов][lesson-051] |
-| 052 | [Стандартные потоки ввода-вывода и `io.Copy`][lesson-052] |
-| 053 | [Вывод и запись в поток][lesson-053] |
-| 054 | [Форматируемый ввод][lesson-054] |
-| 055 | [Чтение с консоли][lesson-055] |
-| 056 | [Буферизированный ввод-вывод][lesson-056] |
-| 057 | [JSON и `encoding/json`][lesson-057] |
-| 058 | [Тестирование в Go][lesson-058] |
-| 059 | [Дженерики][lesson-059] |
-| 060 | [Отмена работы через `context.Context`][lesson-060] |
+| `bufio.NewScanner(conn)` | Создаёт сканер, который по умолчанию читает строки. |
+| `scanner.Scan()` | Возвращает `true`, если прочитана очередная строка. |
+| `scanner.Text()` | Возвращает последнюю прочитанную строку без перевода строки. |
+| `scanner.Err()` | Возвращает ошибку чтения после `Scan() == false`. При обычном EOF возвращает `nil`. |
 
-### Запланированные уроки
+Сканер подходит для коротких сообщений. Если строка превысит его предел, по умолчанию около
+64 КиБ, `Scan` остановится с ошибкой. При EOF сканер также отдаёт последнюю непустую строку,
+даже если в конце нет `\n`. Наши программы всегда отправляют разделитель, чтобы увидеть
+сообщение можно было и при открытом соединении.
 
-| № | Урок |
-| --- | --- |
-| 061 | Сетевое программирование. Отправка запроса через `net.Dial` |
-| 062 | TCP-сервер. Обработка подключений |
-| 063 | Взаимодействие TCP-клиента и сервера |
-| 064 | Тайм-ауты сетевых операций |
-| 065 | Отправка HTTP-запросов |
-| 066 | Настройка и повторное использование `http.Client` |
-| 067 | Реляционные базы данных и `database/sql` |
-| 068 | MySQL |
-| 069 | PostgreSQL |
-| 070 | SQLite |
-| 071 | MongoDB |
-| 072 | Рефлексия |
+## Сервер — горутина на подключение
 
-В [уроке 045][lesson-045] запланирован разбор оборачивания ошибок через `%w` и их проверки
-через `errors.Is`, `errors.As` и `errors.AsType`.
+В уроке 062 сервер отправлял приветствие и закрывал подключение.
+Теперь функция `handleConnection` читает и обрабатывает запросы клиента, пока он подключён.
+Вызов `go handleConnection(conn)` позволяет основному циклу сразу вернуться к `Accept`.
+Если один клиент ждёт ввода, другие могут подключаться и получать ответы независимо от него.
 
-## Запуск урока
+Код сервера находится в [hello.go](hello.go).
 
-Установите Go 1.27.4 или новее, чтобы запустить все уроки. Версия указана в модуле урока 023.
-[Инструкция по установке Go](https://go.dev/doc/install)
+```go
+package main
 
-```sh
-git clone https://github.com/Hardome/learn-golang.git
-cd learn-golang
-git switch lesson-001-hello-world
-go run hello.go
-go vet hello.go
+import (
+	"bufio"
+	"fmt"
+	"log"
+	"net"
+)
+
+var dictionary = map[string]string{
+	"red":    "красный",
+	"green":  "зелёный",
+	"blue":   "синий",
+	"yellow": "жёлтый",
+}
+
+func main() {
+	listener, err := net.Listen("tcp", "127.0.0.1:4545")
+	if err != nil {
+		log.Fatal("запуск сервера: ", err)
+	}
+	defer listener.Close()
+
+	fmt.Println("Сервер слушает", listener.Addr())
+	for {
+		conn, err := listener.Accept()
+		if err != nil {
+			log.Print("приём подключения: ", err)
+			return
+		}
+		go handleConnection(conn)
+	}
+}
+
+func handleConnection(conn net.Conn) {
+	defer conn.Close()
+
+	requests := bufio.NewScanner(conn)
+	for requests.Scan() {
+		word := requests.Text()
+		translation, ok := dictionary[word]
+		if !ok {
+			translation = "undefined"
+		}
+
+		// Fprintln добавляет перевод строки, который завершает ответ.
+		if _, err := fmt.Fprintln(conn, translation); err != nil {
+			log.Print("отправка ответа: ", err)
+			return
+		}
+		fmt.Println(word, "-", translation)
+	}
+	if err := requests.Err(); err != nil {
+		log.Print("чтение запроса: ", err)
+	}
+}
 ```
 
-Для другого урока подставьте имя его ветки. Если в уроке несколько файлов, используйте команду из его README.
-Сверяйте результат с комментариями к примерам.
+У каждой горутины своё подключение и свой сканер, поэтому буфер одного клиента не смешивается
+с данными другого. Словарь общий, но горутины только читают из него. `defer conn.Close()`
+срабатывает при выходе из обработчика, в том числе после ошибки записи или EOF.
 
-## Как дополнить урок
+## Клиент — запрос и ответ в одном соединении
 
-Откройте ветку по теме. Дайте объяснения и короткие примеры в `README.md`, чтобы урок можно было понять при чтении.
+[Клиент](client/main.go) читает строку из стандартного ввода, отправляет её и ждёт ровно
+одну строку ответа. Следующее слово идёт по тому же соединению. Чтение через `io.Copy`
+в этом месте ждало бы EOF, а сервер оставляет соединение открытым для следующего запроса.
 
-Запускаемые примеры храните в `hello.go`.
+```go
+conn, err := net.Dial("tcp", "127.0.0.1:4545")
+if err != nil {
+	log.Fatal("подключение: ", err)
+}
+defer conn.Close()
 
-Добавьте ссылки на конкретные разделы официальной документации. Правила оформления, проверки и коммитов описаны
-в [AGENTS.md](AGENTS.md).
+input := bufio.NewScanner(os.Stdin)
+replies := bufio.NewScanner(conn)
+for input.Scan() {
+	if _, err := fmt.Fprintln(conn, input.Text()); err != nil {
+		log.Print("отправка запроса: ", err)
+		return
+	}
 
-## Документация Go
+	if !replies.Scan() {
+		if err := replies.Err(); err != nil {
+			log.Print("чтение ответа: ", err)
+		} else {
+			log.Print("сервер закрыл подключение до ответа")
+		}
+		return
+	}
+	fmt.Println("Перевод:", replies.Text())
+}
+if err := input.Err(); err != nil {
+	log.Print("чтение ввода: ", err)
+}
+```
 
-- [Спецификация языка Go](https://go.dev/ref/spec)
-- [Effective Go](https://go.dev/doc/effective_go)
-- [Стандартная библиотека](https://pkg.go.dev/std)
-- [Примечания к выпускам](https://go.dev/doc/devel/release)
+## Запуск
 
-[lesson-013]: https://github.com/Hardome/learn-golang/tree/lesson-013-anonymous-functions
-[lesson-014]: https://github.com/Hardome/learn-golang/tree/lesson-014-closures
-[lesson-015]: https://github.com/Hardome/learn-golang/tree/lesson-015-recursive-functions
-[lesson-016]: https://github.com/Hardome/learn-golang/tree/lesson-016-pointers
-[lesson-017]: https://github.com/Hardome/learn-golang/tree/lesson-017-type-aliases
-[lesson-018]: https://github.com/Hardome/learn-golang/tree/lesson-018-structs
-[lesson-019]: https://github.com/Hardome/learn-golang/tree/lesson-019-methods
-[lesson-020]: https://github.com/Hardome/learn-golang/tree/lesson-020-slices
-[lesson-021]: https://github.com/Hardome/learn-golang/tree/lesson-021-maps
-[lesson-022]: https://github.com/Hardome/learn-golang/tree/lesson-022-packages-and-imports
-[lesson-023]: https://github.com/Hardome/learn-golang/tree/lesson-023-modules
-[lesson-044]: https://github.com/Hardome/learn-golang/tree/lesson-044-error-handling
-[lesson-045]: https://github.com/Hardome/learn-golang/tree/lesson-045-error-type
-[lesson-046]: https://github.com/Hardome/learn-golang/tree/lesson-046-panic
-[lesson-047]: https://github.com/Hardome/learn-golang/tree/lesson-047-recover
-[lesson-048]: https://github.com/Hardome/learn-golang/tree/lesson-048-defer
-[lesson-049]: https://github.com/Hardome/learn-golang/tree/lesson-049-reader-and-writer
-[lesson-050]: https://github.com/Hardome/learn-golang/tree/lesson-050-creating-and-opening-files
-[lesson-051]: https://github.com/Hardome/learn-golang/tree/lesson-051-reading-and-writing-files
-[lesson-052]: https://github.com/Hardome/learn-golang/tree/lesson-052-standard-streams-and-io-copy
-[lesson-053]: https://github.com/Hardome/learn-golang/tree/lesson-053-writing-to-streams
-[lesson-054]: https://github.com/Hardome/learn-golang/tree/lesson-054-formatted-input
-[lesson-055]: https://github.com/Hardome/learn-golang/tree/lesson-055-console-input
-[lesson-056]: https://github.com/Hardome/learn-golang/tree/lesson-056-buffered-io
-[lesson-057]: https://github.com/Hardome/learn-golang/tree/lesson-057-json
-[lesson-058]: https://github.com/Hardome/learn-golang/tree/lesson-058-testing
-[lesson-059]: https://github.com/Hardome/learn-golang/tree/lesson-059-generics
-[lesson-060]: https://github.com/Hardome/learn-golang/tree/lesson-060-context-cancellation
+В первом терминале запустите сервер.
+
+```sh
+go run hello.go
+```
+
+```text
+Сервер слушает 127.0.0.1:4545
+```
+
+Во втором терминале запустите `go run ./client/main.go` и вводите по одному слову на строку.
+В PowerShell эти же запросы можно подать через стандартный ввод одной командой.
+
+```powershell
+'red', 'blue', 'purple' | go run ./client/main.go
+```
+
+Вывод клиента.
+
+```text
+Перевод: красный
+Перевод: синий
+Перевод: undefined
+```
+
+После окончания ввода клиент закроет подключение. Сервер продолжит принимать клиентов.
+Чтобы остановить его, нажмите `Ctrl+C` в первом терминале.
+
+## Источники
+
+- [`net.Listener`](https://pkg.go.dev/net#Listener) и [`net.Conn`](https://pkg.go.dev/net#Conn)
+- [`io.Reader`](https://pkg.go.dev/io#Reader) и [`fmt.Fprintln`](https://pkg.go.dev/fmt#Fprintln)
+- [`bufio.Scanner`](https://pkg.go.dev/bufio#Scanner) и [`bufio.ScanLines`](https://pkg.go.dev/bufio#ScanLines)
+- [RFC 9293 — передача данных в TCP](https://www.rfc-editor.org/rfc/rfc9293.html#section-3.7)
