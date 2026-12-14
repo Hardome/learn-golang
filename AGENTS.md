@@ -235,6 +235,7 @@ Include required context when omitting it would make the example ambiguous.
 Use descriptive identifiers that reflect the purpose of the example.
 
 Show exact expected output beside the relevant calls using concise comments.
+When a README example prints output, also show the expected output in a separate fenced `text` block.
 
 Write comments in Russian when an explanation is needed.
 
