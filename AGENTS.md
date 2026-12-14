@@ -16,11 +16,6 @@ Each lesson lives on its own branch, named `lesson-NNN-topic`, such as `lesson-0
 
 Use a three-digit lesson number and a lowercase, hyphen-separated English topic.
 
-Create each new lesson branch from the latest `main`. Keep the shared version of `AGENTS.md` on `main`.
-To update the guidelines in an existing lesson, fetch `origin` and run
-`git restore --source=origin/main -- AGENTS.md` from the lesson branch. Review and commit the file.
-If the lesson has local changes to the guidelines, reconcile them before replacing the file.
-
 - `README.md` contains the complete explanation of the lesson in Russian.
 - `hello.go` contains runnable examples that reinforce the lesson.
 - Additional files may be introduced when required by the topic.
@@ -114,6 +109,11 @@ it improves the learning progression.
 Mention adjacent topics briefly when relevant. Link to other lessons for deeper explanations when available.
 Do not introduce unrelated prerequisites merely to support an unnecessarily complex example.
 
+Preserve the essential concepts, API signatures, and meaningful distinctions from the supplied material.
+Simplify their explanation rather than removing them.
+
+Do not omit important theoretical foundations merely to make the lesson shorter or the examples simpler.
+
 Use official documentation to verify correctness, not as a reason to expand the scope of the lesson.
 
 ## README Structure
@@ -151,6 +151,24 @@ when it is not obvious. This is a flexible teaching pattern, not a mandatory tem
 Keep paragraphs focused on one idea. Place explanations and examples together.
 Use **bold text** and descriptive subsections for genuinely important distinctions, following the guidance in
 `Highlight important nuances`. Avoid interrupting the main explanation with secondary qualifications.
+
+### API-oriented lessons
+
+When a lesson introduces a function, method, interface, or type from the Go standard library:
+
+- Explain its purpose before demonstrating its usage.
+- Show its signature when it helps understand the API.
+- Explain important parameters and return values.
+- Introduce the relevant types and their essential methods.
+- Demonstrate practical usage only after explaining the concepts required to understand the example.
+
+Do not replace conceptual explanations with code examples.
+
+Conciseness means removing unnecessary information, not skipping fundamental explanations.
+
+Preserve a logical progression from understanding the API to applying it in practice.
+
+Do not turn this progression into a mandatory set of headings. Adapt the structure to the topic.
 
 ### Tables and quick references
 
