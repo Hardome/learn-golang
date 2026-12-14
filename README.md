@@ -52,12 +52,9 @@
 | 057 | [JSON и `encoding/json`][lesson-057] |
 | 058 | [Тестирование в Go][lesson-058] |
 | 059 | [Дженерики][lesson-059] |
+| 060 | [Отмена работы через `context.Context`][lesson-060] |
 
 ### Запланированные уроки
-
-| № | Урок |
-| --- | --- |
-| 060 | Отмена работы через `context.Context` |
 
 В [уроке 045][lesson-045] запланирован разбор оборачивания ошибок через `%w` и их проверки
 через `errors.Is`, `errors.As` и `errors.AsType`.
@@ -121,3 +118,4 @@ go vet hello.go
 [lesson-057]: https://github.com/Hardome/learn-golang/tree/lesson-057-json
 [lesson-058]: https://github.com/Hardome/learn-golang/tree/lesson-058-testing
 [lesson-059]: https://github.com/Hardome/learn-golang/tree/lesson-059-generics
+[lesson-060]: https://github.com/Hardome/learn-golang/tree/lesson-060-context-cancellation
