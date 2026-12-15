@@ -63,10 +63,10 @@
 
 | № | Урок |
 | --- | --- |
-| 066 | Настройка и повторное использование `http.Client` |
-| 067 | Реляционные базы данных и `database/sql` |
+| 066 | [Настройка и повторное использование `http.Client`][lesson-066] |
+| 067 | [Реляционные базы данных и `database/sql`][lesson-067] |
 | 068 | MySQL |
-| 069 | PostgreSQL |
+| 069 | [PostgreSQL][lesson-069] |
 | 070 | SQLite |
 | 071 | MongoDB |
 | 072 | Рефлексия |
@@ -139,3 +139,6 @@ go vet hello.go
 [lesson-063]: https://github.com/Hardome/learn-golang/tree/lesson-063-tcp-client-server
 [lesson-064]: https://github.com/Hardome/learn-golang/tree/lesson-064-network-timeouts
 [lesson-065]: https://github.com/Hardome/learn-golang/tree/lesson-065-http-requests
+[lesson-066]: https://github.com/Hardome/learn-golang/tree/lesson-066-http-client
+[lesson-067]: https://github.com/Hardome/learn-golang/tree/lesson-067-database-sql
+[lesson-069]: https://github.com/Hardome/learn-golang/tree/lesson-069-postgresql
