@@ -1,141 +1,150 @@
-# Изучаем Go
+# PostgreSQL в Go
 
-Учебный репозиторий для изучения Go и повторения перед собеседованиями. У каждого урока своя тема, короткие
-примеры и пограничные случаи, которые помогают понять поведение кода.
+Драйвер `github.com/lib/pq` позволяет работать с PostgreSQL через стандартный
+пакет [`database/sql`][lesson-067]. Пул соединений, `Exec`, `Query` и `QueryRow` работают по правилам
+этого API. Особенности PostgreSQL в примере — параметры `$1`, `$2`, `$3` и `RETURNING id` для получения
+идентификатора при вставке.
 
-Каждый урок хранится в отдельной ветке `lesson-NNN-topic`.
+## Подключение через `lib/pq`
 
-`README.md` объясняет тему целиком: вводит понятия, разбирает примеры и даёт ссылки на официальные источники.
+Для своего модуля установите драйвер командой `go get github.com/lib/pq`. В модуле урока зависимость
+уже указана. Импорт с подчёркиванием `_ "github.com/lib/pq"` выполняет регистрацию драйвера под
+именем `"postgres"`. Передайте это имя и строку подключения (DSN) в `sql.Open`.
 
-В `hello.go` собраны запускаемые примеры для практики. Ожидаемый вывод указан в комментариях.
-
-## Оглавление
-
-| № | Урок |
-| --- | --- |
-| 001 | [Hello, world!](https://github.com/Hardome/learn-golang/tree/lesson-001-hello-world) |
-| 002 | [Переменные](https://github.com/Hardome/learn-golang/tree/lesson-002-variables) |
-| 003 | [Типы](https://github.com/Hardome/learn-golang/tree/lesson-003-types) |
-| 004 | [Константы](https://github.com/Hardome/learn-golang/tree/lesson-004-const) |
-| 005 | [Арифметические операции](https://github.com/Hardome/learn-golang/tree/lesson-005-arithmetic-operations) |
-| 006 | [Условные выражения](https://github.com/Hardome/learn-golang/tree/lesson-006-conditional-expressions) |
-| 007 | [Поразрядные операции](https://github.com/Hardome/learn-golang/tree/lesson-007-bitwise-operations) |
-| 008 | [Операторы присваивания](https://github.com/Hardome/learn-golang/tree/lesson-008-assignment-operators) |
-| 009 | [Массивы](https://github.com/Hardome/learn-golang/tree/lesson-009-arrays) |
-| 010 | [Условные конструкции](https://github.com/Hardome/learn-golang/tree/lesson-010-conditional-statements) |
-| 011 | [Циклы](https://github.com/Hardome/learn-golang/tree/lesson-011-loops) |
-| 012 | [Функции и их параметры](https://github.com/Hardome/learn-golang/tree/lesson-012-functions-and-parameters) |
-| 013 | [Анонимные функции][lesson-013] |
-| 014 | [Замыкания][lesson-014] |
-| 015 | [Рекурсивные функции][lesson-015] |
-| 016 | [Указатели][lesson-016] |
-| 017 | [Псевдонимы и определения типов][lesson-017] |
-| 018 | [Структуры][lesson-018] |
-| 019 | [Методы][lesson-019] |
-| 020 | [Срезы][lesson-020] |
-| 021 | [Карты][lesson-021] |
-| 022 | [Пакеты и их импорт][lesson-022] |
-| 023 | [Модули][lesson-023] |
-| 044 | [Идиоматическая обработка ошибок][lesson-044] |
-| 045 | [Тип `error`][lesson-045] |
-| 046 | [Встроенная функция `panic`][lesson-046] |
-| 047 | [Восстановление после паники с помощью `recover`][lesson-047] |
-| 048 | [Оператор `defer` и отложенное выполнение функций][lesson-048] |
-| 049 | [Операции ввода-вывода. Reader и Writer][lesson-049] |
-| 050 | [Создание и открытие файлов][lesson-050] |
-| 051 | [Чтение и запись файлов][lesson-051] |
-| 052 | [Стандартные потоки ввода-вывода и `io.Copy`][lesson-052] |
-| 053 | [Вывод и запись в поток][lesson-053] |
-| 054 | [Форматируемый ввод][lesson-054] |
-| 055 | [Чтение с консоли][lesson-055] |
-| 056 | [Буферизированный ввод-вывод][lesson-056] |
-| 057 | [JSON и `encoding/json`][lesson-057] |
-| 058 | [Тестирование в Go][lesson-058] |
-| 059 | [Дженерики][lesson-059] |
-| 060 | [Отмена работы через `context.Context`][lesson-060] |
-| 061 | [Отправка сетевого запроса через `net.Dial`][lesson-061] |
-| 062 | [TCP-сервер. Обработка подключений][lesson-062] |
-| 063 | [Взаимодействие TCP-клиента и сервера][lesson-063] |
-| 064 | [Тайм-ауты сетевых операций][lesson-064] |
-| 065 | [Отправка HTTP-запросов][lesson-065] |
-
-### Запланированные уроки
-
-| № | Урок |
-| --- | --- |
-| 066 | Настройка и повторное использование `http.Client` |
-| 067 | Реляционные базы данных и `database/sql` |
-| 068 | MySQL |
-| 069 | PostgreSQL |
-| 070 | SQLite |
-| 071 | MongoDB |
-| 072 | Рефлексия |
-
-В [уроке 045][lesson-045] запланирован разбор оборачивания ошибок через `%w` и их проверки
-через `errors.Is`, `errors.As` и `errors.AsType`.
-
-## Запуск урока
-
-Установите Go 1.27.4 или новее, чтобы запустить все уроки. Версия указана в модуле урока 023.
-[Инструкция по установке Go](https://go.dev/doc/install)
-
-```sh
-git clone https://github.com/Hardome/learn-golang.git
-cd learn-golang
-git switch lesson-001-hello-world
-go run hello.go
-go vet hello.go
+```go
+func Open(driverName, dataSourceName string) (*DB, error)
 ```
 
-Для другого урока подставьте имя его ветки. Если в уроке несколько файлов, используйте команду из его README.
-Сверяйте результат с комментариями к примерам.
+`sql.Open` возвращает `*sql.DB`, который управляет пулом соединений. Чтобы проверить, что программа
+может подключиться к нужной базе, вызовите `db.Ping()`. Пример берёт строку подключения из
+переменной окружения `POSTGRES_DSN`.
 
-## Как дополнить урок
+| Параметр DSN | Назначение |
+| --- | --- |
+| `host`, `port` | Адрес сервера и порт. Стандартный порт PostgreSQL — `5432`. |
+| `user`, `password` | Имя роли PostgreSQL и её пароль, если сервер требует пароль. |
+| `dbname` | Имя базы, например `productdb`. База должна существовать. |
+| `sslmode` | Правила использования TLS. `disable` отключает TLS, `verify-full` проверяет сертификат и имя сервера. |
 
-Откройте ветку по теме. Дайте объяснения и короткие примеры в `README.md`, чтобы урок можно было понять при чтении.
+## Таблица товаров
 
-Запускаемые примеры храните в `hello.go`.
+В примере есть четыре столбца. При вставке без `id` PostgreSQL генерирует его с помощью
+`GENERATED BY DEFAULT AS IDENTITY`. Уникальность `id` обеспечивает `PRIMARY KEY`.
 
-Добавьте ссылки на конкретные разделы официальной документации. Правила оформления, проверки и коммитов описаны
-в [AGENTS.md](AGENTS.md).
+```sql
+CREATE TEMP TABLE products (
+    id integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    model varchar(30) NOT NULL,
+    company varchar(30) NOT NULL,
+    price integer NOT NULL
+);
+```
 
-## Документация Go
+`TEMP` создаёт таблицу на время сеанса. Подготавливать таблицу вручную не нужно. Программа
+ограничивает свой пул одним открытым соединением и обращается к таблице через `pg_temp.products`,
+чтобы операции выполнялись с временной таблицей. Когда соединение закрывается, PostgreSQL
+удаляет эту таблицу вместе с её данными.
 
-- [Спецификация языка Go](https://go.dev/ref/spec)
-- [Effective Go](https://go.dev/doc/effective_go)
-- [Стандартная библиотека](https://pkg.go.dev/std)
-- [Примечания к выпускам](https://go.dev/doc/devel/release)
+## Вставка через `Exec`
 
-[lesson-013]: https://github.com/Hardome/learn-golang/tree/lesson-013-anonymous-functions
-[lesson-014]: https://github.com/Hardome/learn-golang/tree/lesson-014-closures
-[lesson-015]: https://github.com/Hardome/learn-golang/tree/lesson-015-recursive-functions
-[lesson-016]: https://github.com/Hardome/learn-golang/tree/lesson-016-pointers
-[lesson-017]: https://github.com/Hardome/learn-golang/tree/lesson-017-type-aliases
-[lesson-018]: https://github.com/Hardome/learn-golang/tree/lesson-018-structs
-[lesson-019]: https://github.com/Hardome/learn-golang/tree/lesson-019-methods
-[lesson-020]: https://github.com/Hardome/learn-golang/tree/lesson-020-slices
-[lesson-021]: https://github.com/Hardome/learn-golang/tree/lesson-021-maps
-[lesson-022]: https://github.com/Hardome/learn-golang/tree/lesson-022-packages-and-imports
-[lesson-023]: https://github.com/Hardome/learn-golang/tree/lesson-023-modules
-[lesson-044]: https://github.com/Hardome/learn-golang/tree/lesson-044-error-handling
-[lesson-045]: https://github.com/Hardome/learn-golang/tree/lesson-045-error-type
-[lesson-046]: https://github.com/Hardome/learn-golang/tree/lesson-046-panic
-[lesson-047]: https://github.com/Hardome/learn-golang/tree/lesson-047-recover
-[lesson-048]: https://github.com/Hardome/learn-golang/tree/lesson-048-defer
-[lesson-049]: https://github.com/Hardome/learn-golang/tree/lesson-049-reader-and-writer
-[lesson-050]: https://github.com/Hardome/learn-golang/tree/lesson-050-creating-and-opening-files
-[lesson-051]: https://github.com/Hardome/learn-golang/tree/lesson-051-reading-and-writing-files
-[lesson-052]: https://github.com/Hardome/learn-golang/tree/lesson-052-standard-streams-and-io-copy
-[lesson-053]: https://github.com/Hardome/learn-golang/tree/lesson-053-writing-to-streams
-[lesson-054]: https://github.com/Hardome/learn-golang/tree/lesson-054-formatted-input
-[lesson-055]: https://github.com/Hardome/learn-golang/tree/lesson-055-console-input
-[lesson-056]: https://github.com/Hardome/learn-golang/tree/lesson-056-buffered-io
-[lesson-057]: https://github.com/Hardome/learn-golang/tree/lesson-057-json
-[lesson-058]: https://github.com/Hardome/learn-golang/tree/lesson-058-testing
-[lesson-059]: https://github.com/Hardome/learn-golang/tree/lesson-059-generics
-[lesson-060]: https://github.com/Hardome/learn-golang/tree/lesson-060-context-cancellation
-[lesson-061]: https://github.com/Hardome/learn-golang/tree/lesson-061-network-dial
-[lesson-062]: https://github.com/Hardome/learn-golang/tree/lesson-062-tcp-server
-[lesson-063]: https://github.com/Hardome/learn-golang/tree/lesson-063-tcp-client-server
-[lesson-064]: https://github.com/Hardome/learn-golang/tree/lesson-064-network-timeouts
-[lesson-065]: https://github.com/Hardome/learn-golang/tree/lesson-065-http-requests
+Когда нужно выполнить вставку и узнать только число добавленных строк, используйте `Exec`
+и вызовите `RowsAffected()` у результата. Проверяйте ошибки обоих вызовов.
+
+```sql
+INSERT INTO pg_temp.products (model, company, price) VALUES ($1, $2, $3);
+```
+
+В `db.Exec(query, "iPhone X", "Apple", 72000)` первый аргумент после текста запроса
+соответствует `$1`, второй — `$2`, третий — `$3`. Драйвер передаёт значения как параметры SQL.
+Если один параметр нужен в нескольких местах, его номер можно повторить.
+
+### Получение ID через `RETURNING`
+
+`lib/pq` не поддерживает `Result.LastInsertId()`. Чтобы прочитать сгенерированный идентификатор,
+добавьте `RETURNING id` к `INSERT`. Такая команда возвращает строку, поэтому выполните её через
+`QueryRow` и вызовите `Scan`. Ошибка вставки или чтения значения вернётся из `Scan`.
+Функция ниже принимает пул из примера после создания временной таблицы.
+
+```go
+func insertMate(db *sql.DB) (int, error) {
+    var id int
+    err := db.QueryRow(
+        "INSERT INTO pg_temp.products (model, company, price) VALUES ($1, $2, $3) RETURNING id",
+        "Mate 10 Pro", "Huawei", 35000,
+    ).Scan(&id)
+    return id, err
+}
+```
+
+## Чтение списка и поиск по ID
+
+`Query` возвращает `*sql.Rows`. Например, следующий запрос выбирает товары дороже заданной
+цены и упорядочивает их по ID. Вызовите `db.Query(query, 30000)`, чтобы передать порог.
+
+```sql
+SELECT id, model, company, price
+FROM pg_temp.products
+WHERE price > $1
+ORDER BY id;
+```
+
+В `hello.go` каждая строка считывается в `product` через `rows.Scan(&p.id, &p.model, &p.company, &p.price)`.
+Порядок указателей соответствует перечисленным в `SELECT` столбцам. После чтения структуру можно
+добавить в срез. Настройте `defer rows.Close()` после успешного `Query` и проверьте `rows.Err()`
+после цикла. В примере чтение списка завершается до следующего запроса, чтобы освободить
+единственное соединение с временной таблицей.
+
+Для поиска по первичному ключу используйте `QueryRow` с условием `WHERE id = $1`.
+Программа передаёт ID из `INSERT ... RETURNING`. Если запись не найдена, `Scan` вернёт
+`sql.ErrNoRows`.
+
+## Обновление и удаление
+
+`UPDATE` и `DELETE` без `RETURNING` выполняются через `Exec`. Для обновления передайте новую
+цену и ID, например `db.Exec(query, 34000, id)`. Для удаления достаточно ID.
+
+```sql
+UPDATE pg_temp.products SET price = $1 WHERE id = $2;
+DELETE FROM pg_temp.products WHERE id = $1;
+```
+
+`RowsAffected()` сообщает, сколько строк затронула команда. Для условия по первичному ключу
+нормальны результаты `1` и `0`. Ноль означает, что такой ID не найден, и сам по себе ошибкой не считается.
+
+## Запуск примера
+
+Для [`hello.go`](hello.go) нужны Go 1.21 или новее, доступный PostgreSQL 14 или новее и роль,
+которая может подключиться к базе `productdb` и создавать временные таблицы. Если базы ещё нет,
+подключитесь к базе `postgres` с правом создавать базы и выполните `CREATE DATABASE productdb`.
+
+В примере ниже задан адрес локального сервера.
+Если требуется пароль, укажите параметр `password` в своей строке подключения или настройте файл
+паролей драйвера. Для подключения по сети с проверкой сервера используйте `sslmode=verify-full`
+и настройте доверенный сертификат.
+
+```powershell
+$env:POSTGRES_DSN = 'host=127.0.0.1 port=5432 user=postgres dbname=productdb sslmode=disable connect_timeout=5'
+go run .
+```
+
+```text
+Добавлено строк: 1
+ID Mate 10 Pro: 2
+1 iPhone X Apple 72000
+2 Mate 10 Pro Huawei 35000
+Найден товар: Mate 10 Pro
+Обновлено строк: 1
+Удалено строк: 1
+```
+
+## Источники
+
+- [Драйвер `lib/pq` и подключение](https://pkg.go.dev/github.com/lib/pq@v1.12.3#hdr-Connecting)
+- [`lib/pq` и `LastInsertId`](https://pkg.go.dev/github.com/lib/pq@v1.12.3#hdr-LastInsertId)
+- [Параметры подключения PostgreSQL](https://www.postgresql.org/docs/17/libpq-connect.html#LIBPQ-PARAMKEYWORDS)
+- [Столбцы identity](https://www.postgresql.org/docs/17/ddl-identity-columns.html)
+- [Временные таблицы](https://www.postgresql.org/docs/17/sql-createtable.html#SQL-CREATETABLE-TEMPORARY)
+- [`RETURNING`](https://www.postgresql.org/docs/17/dml-returning.html)
+- [Чтение данных через `database/sql`](https://go.dev/doc/database/querying)
+
+[lesson-067]: https://github.com/Hardome/learn-golang/tree/lesson-067-database-sql
