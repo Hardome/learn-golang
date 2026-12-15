@@ -74,7 +74,7 @@ func run() error {
 		return fmt.Errorf("чтение списка товаров: %w", err)
 	}
 
-	// Перебор завершён, и Rows освободил соединение.
+	// После обхода Rows соединение свободно. Ищем добавленный товар и отсутствующий ID.
 	for _, id := range []int64{lastID, 0} {
 		var model string
 		err := db.QueryRow("SELECT model FROM products WHERE id = ?", id).Scan(&model)

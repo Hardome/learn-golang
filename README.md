@@ -20,11 +20,15 @@ func (db *DB) Close() error
 `dataSourceName`, или DSN, — строка с параметрами источника данных. Её формат определяет
 драйвер. Для SQLite `":memory:"` означает временную базу в памяти.
 
-**Важно.** `*sql.DB` управляет пулом соединений. Один экземпляр обычно создают на весь срок
-работы приложения и используют из нескольких горутин. Успешный `sql.Open` ещё не подтверждает
-доступность базы: реальное соединение может открыться только при первом обращении.
-Чтобы проверить доступность сразу, вызовите `db.Ping()`. Когда пул больше не нужен, закройте его
-через `db.Close()`. В короткой программе для этого подходит `defer db.Close()`.
+Один экземпляр `*sql.DB` обычно создают на весь срок работы приложения и используют из нескольких
+горутин. Когда пул больше не нужен, закройте его через `db.Close()`. В короткой программе для
+этого подходит `defer db.Close()`.
+
+### Проверка соединения через `Ping`
+
+После успешного `sql.Open` в пуле ещё может не быть открытых соединений. Чтобы проверить
+доступность базы до выполнения запросов, вызовите `db.Ping()`. Он установит соединение,
+если это необходимо.
 
 ## `Exec` выполняет команду без набора строк
 
@@ -70,7 +74,9 @@ func (rs *Rows) Close() error
 нужны три получателя, такие как `&id`, `&model` и `&price`. `Columns` пригодится, когда нужны
 имена столбцов из результата. Для заранее известного списка вызывать этот метод не требуется.
 
-**Важно.** `Next` возвращает `false` и в конце набора, и при ошибке чтения. После цикла
+### Проверка ошибки после цикла
+
+`Next` возвращает `false` и в конце набора, и при ошибке чтения. После цикла
 проверьте `rows.Err()`, чтобы отличить полный результат от прерванного чтения.
 
 ## `QueryRow` читает одну строку
@@ -118,7 +124,6 @@ func run() error {
 		return fmt.Errorf("создание пула: %w", err)
 	}
 	defer db.Close()
-	// У каждого соединения с :memory: своя база.
 	db.SetMaxOpenConns(1)
 	if err := db.Ping(); err != nil {
 		return fmt.Errorf("проверка соединения: %w", err)
@@ -172,7 +177,6 @@ func run() error {
 		return fmt.Errorf("чтение списка товаров: %w", err)
 	}
 
-	// Перебор завершён, и Rows освободил соединение.
 	for _, id := range []int64{lastID, 0} {
 		var model string
 		err := db.QueryRow("SELECT model FROM products WHERE id = ?", id).Scan(&model)
@@ -220,6 +224,8 @@ go run .
   [`sql.Open`](https://pkg.go.dev/database/sql#Open)
 - [`sql.DB`](https://pkg.go.dev/database/sql#DB) и [`DB.Ping`](https://pkg.go.dev/database/sql#DB.Ping)
 - [`DB.Exec`](https://pkg.go.dev/database/sql#DB.Exec) и [`sql.Result`](https://pkg.go.dev/database/sql#Result)
+- [`Rows.Next`](https://pkg.go.dev/database/sql#Rows.Next)
+  и [`DB.QueryRow`](https://pkg.go.dev/database/sql#DB.QueryRow)
 - [Чтение данных](https://go.dev/doc/database/querying) и [параметры запроса](https://go.dev/doc/database/sql-injection)
 - [Подготовленные выражения](https://go.dev/doc/database/prepared-statements)
   и [транзакции](https://go.dev/doc/database/execute-transactions)
