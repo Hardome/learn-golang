@@ -36,6 +36,26 @@
 | 021 | [Карты][lesson-021] |
 | 022 | [Пакеты и их импорт][lesson-022] |
 | 023 | [Модули][lesson-023] |
+| 024 | [Разделение проекта на пакеты][lesson-024] |
+| 025 | [Загрузка внешних зависимостей][lesson-025] |
+| 026 | [Управление зависимостями с помощью `vendor`][lesson-026] |
+| 027 | [Создание разделяемого модуля][lesson-027] |
+| 028 | [Строки и руны][lesson-028] |
+| 029 | [Строковые операции и пакет `strings`][lesson-029] |
+| 030 | [Интерфейсы][lesson-030] |
+| 031 | [Реализация интерфейсов для указателей на структуры][lesson-031] |
+| 032 | [Множественная реализация интерфейсов][lesson-032] |
+| 033 | [Проверка типа интерфейса][lesson-033] |
+| 034 | [Горутины][lesson-034] |
+| 035 | [Синхронизация горутин и `WaitGroup`][lesson-035] |
+| 036 | [Каналы][lesson-036] |
+| 037 | [Закрытие канала][lesson-037] |
+| 038 | [Двунаправленные и однонаправленные каналы][lesson-038] |
+| 039 | [Синхронизация с помощью каналов][lesson-039] |
+| 040 | [Каналы и конструкция `select`][lesson-040] |
+| 041 | [Передача потоков данных][lesson-041] |
+| 042 | [Гонка данных и её обнаружение][lesson-042] |
+| 043 | [Мьютексы][lesson-043] |
 | 044 | [Идиоматическая обработка ошибок][lesson-044] |
 | 045 | [Тип `error`][lesson-045] |
 | 046 | [Встроенная функция `panic`][lesson-046] |
@@ -58,16 +78,14 @@
 | 063 | [Взаимодействие TCP-клиента и сервера][lesson-063] |
 | 064 | [Тайм-ауты сетевых операций][lesson-064] |
 | 065 | [Отправка HTTP-запросов][lesson-065] |
+| 066 | [Настройка и повторное использование `http.Client`][lesson-066] |
+| 067 | [Реляционные базы данных и `database/sql`][lesson-067] |
+| 069 | [PostgreSQL][lesson-069] |
 
 ### Запланированные уроки
 
 | № | Урок |
 | --- | --- |
-| 066 | [Настройка и повторное использование `http.Client`][lesson-066] |
-| 067 | [Реляционные базы данных и `database/sql`][lesson-067] |
-| 068 | MySQL |
-| 069 | [PostgreSQL][lesson-069] |
-| 070 | SQLite |
 | 071 | MongoDB |
 | 072 | Рефлексия |
 
@@ -117,6 +135,26 @@ go vet hello.go
 [lesson-021]: https://github.com/Hardome/learn-golang/tree/lesson-021-maps
 [lesson-022]: https://github.com/Hardome/learn-golang/tree/lesson-022-packages-and-imports
 [lesson-023]: https://github.com/Hardome/learn-golang/tree/lesson-023-modules
+[lesson-024]: https://github.com/Hardome/learn-golang/tree/lesson-024-project-packages
+[lesson-025]: https://github.com/Hardome/learn-golang/tree/lesson-025-external-dependencies
+[lesson-026]: https://github.com/Hardome/learn-golang/tree/lesson-026-vendoring
+[lesson-027]: https://github.com/Hardome/learn-golang/tree/lesson-027-shared-modules
+[lesson-028]: https://github.com/Hardome/learn-golang/tree/lesson-028-strings-and-runes
+[lesson-029]: https://github.com/Hardome/learn-golang/tree/lesson-029-string-operations
+[lesson-030]: https://github.com/Hardome/learn-golang/tree/lesson-030-interfaces
+[lesson-031]: https://github.com/Hardome/learn-golang/tree/lesson-031-interfaces-and-struct-pointers
+[lesson-032]: https://github.com/Hardome/learn-golang/tree/lesson-032-multiple-interface-implementation
+[lesson-033]: https://github.com/Hardome/learn-golang/tree/lesson-033-type-assertions
+[lesson-034]: https://github.com/Hardome/learn-golang/tree/lesson-034-goroutines
+[lesson-035]: https://github.com/Hardome/learn-golang/tree/lesson-035-waitgroup
+[lesson-036]: https://github.com/Hardome/learn-golang/tree/lesson-036-channels
+[lesson-037]: https://github.com/Hardome/learn-golang/tree/lesson-037-closing-channels
+[lesson-038]: https://github.com/Hardome/learn-golang/tree/lesson-038-channel-directions
+[lesson-039]: https://github.com/Hardome/learn-golang/tree/lesson-039-channel-synchronization
+[lesson-040]: https://github.com/Hardome/learn-golang/tree/lesson-040-select
+[lesson-041]: https://github.com/Hardome/learn-golang/tree/lesson-041-data-streams
+[lesson-042]: https://github.com/Hardome/learn-golang/tree/lesson-042-data-races
+[lesson-043]: https://github.com/Hardome/learn-golang/tree/lesson-043-mutexes
 [lesson-044]: https://github.com/Hardome/learn-golang/tree/lesson-044-error-handling
 [lesson-045]: https://github.com/Hardome/learn-golang/tree/lesson-045-error-type
 [lesson-046]: https://github.com/Hardome/learn-golang/tree/lesson-046-panic
