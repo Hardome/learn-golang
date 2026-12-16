@@ -81,13 +81,8 @@
 | 066 | [Настройка и повторное использование `http.Client`][lesson-066] |
 | 067 | [Реляционные базы данных и `database/sql`][lesson-067] |
 | 069 | [PostgreSQL][lesson-069] |
-
-### Запланированные уроки
-
-| № | Урок |
-| --- | --- |
-| 071 | MongoDB |
-| 072 | Рефлексия |
+| 071 | [MongoDB][lesson-071] |
+| 072 | [Рефлексия][lesson-072] |
 
 В [уроке 045][lesson-045] запланирован разбор оборачивания ошибок через `%w` и их проверки
 через `errors.Is`, `errors.As` и `errors.AsType`.
@@ -180,3 +175,5 @@ go vet hello.go
 [lesson-066]: https://github.com/Hardome/learn-golang/tree/lesson-066-http-client
 [lesson-067]: https://github.com/Hardome/learn-golang/tree/lesson-067-database-sql
 [lesson-069]: https://github.com/Hardome/learn-golang/tree/lesson-069-postgresql
+[lesson-071]: https://github.com/Hardome/learn-golang/tree/lesson-071-mongodb
+[lesson-072]: https://github.com/Hardome/learn-golang/tree/lesson-072-reflection
